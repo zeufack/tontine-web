@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import LocaleSwitcher from "#/components/LocaleSwitcher";
+import { PageContainer } from "#/components/layout/page-container.tsx";
+import { PageHeader } from "#/components/layout/page-header.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Card,
@@ -100,17 +102,18 @@ function ProfilePage() {
 
 	if (!profile) {
 		return (
-			<div className="flex flex-col gap-4 p-8">
+			<PageContainer width="narrow">
+				<PageHeader title={m.profile_title()} />
 				<Skeleton className="h-40" />
 				<Skeleton className="h-24" />
 				<Skeleton className="h-32" />
-			</div>
+			</PageContainer>
 		);
 	}
 
 	return (
-		<div className="flex flex-col gap-6 p-8">
-			<h1 className="text-2xl font-bold">{m.profile_title()}</h1>
+		<PageContainer width="narrow">
+			<PageHeader title={m.profile_title()} />
 
 			<Card>
 				<CardHeader>
@@ -233,6 +236,6 @@ function ProfilePage() {
 					</Dialog>
 				</CardContent>
 			</Card>
-		</div>
+		</PageContainer>
 	);
 }

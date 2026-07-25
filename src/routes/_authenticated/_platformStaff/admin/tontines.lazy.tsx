@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { createLazyFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-
+import { PageContainer } from "#/components/layout/page-container.tsx";
+import { PageHeader } from "#/components/layout/page-header.tsx";
 import { Amount } from "#/components/ui/amount.tsx";
+import { ErrorState } from "#/components/ui/error-state.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { Label } from "#/components/ui/label.tsx";
 import {
 	Table,
 	TableBody,
@@ -12,6 +15,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table.tsx";
+import { TableSkeleton } from "#/components/ui/table-skeleton.tsx";
 import { platformQueries } from "#/features/platform-admin/api";
 import type { PayoutStrategy } from "#/lib/mock-data/schemas";
 import { m } from "#/paraglide/messages";
@@ -29,7 +33,8 @@ const STRATEGY_LABEL: Record<PayoutStrategy, () => string> = {
 };
 
 function AdminTontinesPage() {
-	const { data: tontines } = useQuery(platformQueries.tontines());
+	const listQuery = useQuery(platformQueries.tontines());
+	const tontines = listQuery.data;
 	const [search, setSearch] = useState("");
 
 	const filtered = useMemo(() => {
@@ -41,17 +46,27 @@ function AdminTontinesPage() {
 	}, [tontines, search]);
 
 	return (
-		<div className="flex flex-col gap-4 p-8">
-			<h1 className="text-2xl font-bold">{m.admin_tontines_title()}</h1>
+		<PageContainer>
+			<PageHeader title={m.admin_tontines_title()} />
 
-			<Input
-				value={search}
-				onChange={(event) => setSearch(event.target.value)}
-				placeholder={m.admin_tontines_search_placeholder()}
-				className="max-w-sm"
-			/>
+			<div className="max-w-sm">
+				<Label htmlFor="admin-search" className="sr-only">
+					{m.admin_tontines_search_placeholder()}
+				</Label>
+				<Input
+					id="admin-search"
+					type="search"
+					value={search}
+					onChange={(event) => setSearch(event.target.value)}
+					placeholder={m.admin_tontines_search_placeholder()}
+				/>
+			</div>
 
-			{filtered.length === 0 ? (
+			{listQuery.isPending ? (
+				<TableSkeleton rows={5} cols={4} />
+			) : listQuery.isError ? (
+				<ErrorState onRetry={() => void listQuery.refetch()} />
+			) : filtered.length === 0 ? (
 				<p className="text-sm text-muted-foreground">
 					{m.admin_tontines_empty()}
 				</p>
@@ -81,6 +96,6 @@ function AdminTontinesPage() {
 					</TableBody>
 				</Table>
 			)}
-		</div>
+		</PageContainer>
 	);
 }

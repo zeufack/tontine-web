@@ -5,12 +5,14 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-
+import { PageHeader } from "#/components/layout/page-header.tsx";
+import { Section } from "#/components/layout/section.tsx";
 import {
 	CONTRIBUTION_METHOD_LABEL,
 	ContributionMethodPicker,
 } from "#/components/tontine/contribution-method-picker.tsx";
 import { ContributionStatusBadge } from "#/components/tontine/status-badges.tsx";
+import { Alert } from "#/components/ui/alert.tsx";
 import { Amount } from "#/components/ui/amount.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
@@ -31,6 +33,7 @@ import {
 	FormMessage,
 } from "#/components/ui/form.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { Label } from "#/components/ui/label.tsx";
 import {
 	Table,
 	TableBody,
@@ -48,6 +51,7 @@ import {
 import { tontineQueries } from "#/features/tontines/api";
 import { TONTINE_PERMISSIONS } from "#/features/tontines/permissions";
 import { useTontineRole } from "#/features/tontines/use-tontine-role";
+import { formatDate } from "#/lib/format";
 import { contributionMethodSchema } from "#/lib/mock-data/schemas";
 import { m } from "#/paraglide/messages";
 
@@ -126,8 +130,8 @@ function ContributionsPage() {
 
 	return (
 		<div className="flex flex-col gap-8">
-			<div className="flex items-center justify-between">
-				<h2 className="text-xl font-semibold">{m.contributions_title()}</h2>
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<PageHeader as="h2" title={m.contributions_title()} />
 				{canRecord && (
 					<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
 						<DialogTrigger asChild>
@@ -197,15 +201,12 @@ function ContributionsPage() {
 			</div>
 
 			{target?.alreadySubmitted && (
-				<p className="text-sm text-muted-foreground">
+				<Alert role="status" variant="info">
 					{m.contributions_already_submitted()}
-				</p>
+				</Alert>
 			)}
 
-			<div className="flex flex-col gap-3">
-				<h3 className="text-sm font-semibold text-muted-foreground">
-					{m.contributions_history_title()}
-				</h3>
+			<Section title={m.contributions_history_title()}>
 				{!myContributions || myContributions.length === 0 ? (
 					<p className="text-sm text-muted-foreground">
 						{m.contributions_history_empty()}
@@ -240,15 +241,13 @@ function ContributionsPage() {
 												</p>
 											)}
 									</TableCell>
-									<TableCell>
-										{new Date(contribution.submittedAt).toLocaleDateString()}
-									</TableCell>
+									<TableCell>{formatDate(contribution.submittedAt)}</TableCell>
 								</TableRow>
 							))}
 						</TableBody>
 					</Table>
 				)}
-			</div>
+			</Section>
 
 			{canValidate && (
 				<ValidationQueue
@@ -301,32 +300,45 @@ function ValidationQueue({
 		},
 	});
 
-	async function bulkApprove() {
-		await Promise.all(
-			Array.from(selected).map((id) => approveContribution(tontineId, id)),
-		);
-		setSelected(new Set());
-		await onMutate();
-	}
+	// Was a bare Promise.all outside useMutation: a failure was swallowed
+	// entirely, and the trigger had no pending state so it double-submitted.
+	const bulkApproveMutation = useMutation({
+		mutationFn: () =>
+			Promise.all(
+				Array.from(selected).map((id) => approveContribution(tontineId, id)),
+			),
+		onSuccess: async () => {
+			setSelected(new Set());
+			await onMutate();
+		},
+		onError: (error) => {
+			toast.error(
+				error instanceof Error ? error.message : m.validation_approve_error(),
+			);
+		},
+	});
 
 	if (!pending) return null;
 
 	return (
-		<div className="flex flex-col gap-3 border-t pt-6">
-			<div className="flex items-center justify-between">
-				<h3 className="text-sm font-semibold text-muted-foreground">
-					{m.validation_queue_title()}
-				</h3>
-				{selected.size > 0 && (
-					<Button
-						size="sm"
-						variant="outline"
-						onClick={() => void bulkApprove()}
-					>
-						{m.validation_bulk_approve_cta()} ({selected.size})
-					</Button>
-				)}
-			</div>
+		<Section
+			separated
+			title={m.validation_queue_title()}
+			actions={
+				<>
+					{selected.size > 0 && (
+						<Button
+							size="sm"
+							variant="outline"
+							disabled={bulkApproveMutation.isPending}
+							onClick={() => bulkApproveMutation.mutate()}
+						>
+							{m.validation_bulk_approve_cta()} ({selected.size})
+						</Button>
+					)}
+				</>
+			}
+		>
 			{pending.length === 0 ? (
 				<p className="text-sm text-muted-foreground">
 					{m.validation_queue_empty()}
@@ -369,9 +381,7 @@ function ValidationQueue({
 								<TableCell>
 									<Amount value={contribution.amount} currency={currency} />
 								</TableCell>
-								<TableCell>
-									{new Date(contribution.submittedAt).toLocaleDateString()}
-								</TableCell>
+								<TableCell>{formatDate(contribution.submittedAt)}</TableCell>
 								<TableCell>
 									<div className="flex gap-2">
 										<Button
@@ -407,9 +417,9 @@ function ValidationQueue({
 						<DialogTitle>{m.validation_reject_dialog_title()}</DialogTitle>
 					</DialogHeader>
 					<div className="flex flex-col gap-2">
-						<label className="text-sm font-medium" htmlFor="reject-reason">
+						<Label htmlFor="reject-reason">
 							{m.validation_reject_reason_label()}
-						</label>
+						</Label>
 						<Input
 							id="reject-reason"
 							value={rejectReason}
@@ -432,6 +442,6 @@ function ValidationQueue({
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-		</div>
+		</Section>
 	);
 }

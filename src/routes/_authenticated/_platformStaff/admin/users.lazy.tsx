@@ -2,7 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { createLazyFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
+import { PageContainer } from "#/components/layout/page-container.tsx";
+import { PageHeader } from "#/components/layout/page-header.tsx";
+import { ErrorState } from "#/components/ui/error-state.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { Label } from "#/components/ui/label.tsx";
 import {
 	Table,
 	TableBody,
@@ -11,6 +15,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table.tsx";
+import { TableSkeleton } from "#/components/ui/table-skeleton.tsx";
 import { platformQueries } from "#/features/platform-admin/api";
 import { m } from "#/paraglide/messages";
 
@@ -21,7 +26,8 @@ export const Route = createLazyFileRoute(
 });
 
 function AdminUsersPage() {
-	const { data: users } = useQuery(platformQueries.users());
+	const listQuery = useQuery(platformQueries.users());
+	const users = listQuery.data;
 	const [search, setSearch] = useState("");
 
 	const filtered = useMemo(() => {
@@ -35,17 +41,27 @@ function AdminUsersPage() {
 	}, [users, search]);
 
 	return (
-		<div className="flex flex-col gap-4 p-8">
-			<h1 className="text-2xl font-bold">{m.admin_users_title()}</h1>
+		<PageContainer>
+			<PageHeader title={m.admin_users_title()} />
 
-			<Input
-				value={search}
-				onChange={(event) => setSearch(event.target.value)}
-				placeholder={m.admin_users_search_placeholder()}
-				className="max-w-sm"
-			/>
+			<div className="max-w-sm">
+				<Label htmlFor="admin-search" className="sr-only">
+					{m.admin_users_search_placeholder()}
+				</Label>
+				<Input
+					id="admin-search"
+					type="search"
+					value={search}
+					onChange={(event) => setSearch(event.target.value)}
+					placeholder={m.admin_users_search_placeholder()}
+				/>
+			</div>
 
-			{filtered.length === 0 ? (
+			{listQuery.isPending ? (
+				<TableSkeleton rows={5} cols={3} />
+			) : listQuery.isError ? (
+				<ErrorState onRetry={() => void listQuery.refetch()} />
+			) : filtered.length === 0 ? (
 				<p className="text-sm text-muted-foreground">{m.admin_users_empty()}</p>
 			) : (
 				<Table>
@@ -67,6 +83,6 @@ function AdminUsersPage() {
 					</TableBody>
 				</Table>
 			)}
-		</div>
+		</PageContainer>
 	);
 }

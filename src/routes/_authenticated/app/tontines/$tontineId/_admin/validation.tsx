@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { PageHeader } from "#/components/layout/page-header.tsx";
+import { m } from "#/paraglide/messages";
+
 export const Route = createFileRoute(
 	"/_authenticated/app/tontines/$tontineId/_admin/validation",
 )({
@@ -8,10 +11,10 @@ export const Route = createFileRoute(
 
 function ValidationPage() {
 	return (
-		<div>
-			<h2 className="text-xl font-semibold">Validation</h2>
-			<p className="mt-2 text-muted-foreground">
-				Pending contributions queue placeholder (admin-only).
+		<div className="flex flex-col gap-4">
+			<PageHeader as="h2" title={m.tontine_tab_validation()} />
+			<p className="text-sm text-muted-foreground">
+				{m.validation_placeholder()}
 			</p>
 		</div>
 	);

@@ -293,6 +293,8 @@
   "members_approve_cta": "Approuver",
   "members_suspend_cta": "Suspendre",
   "members_action_error": "Échec de la mise à jour de ce membre.",
+  "tontine_settings_placeholder": "La configuration de la tontine sera ici : devise, montant de cotisation, stratégie de distribution et rôles.",
+  "validation_placeholder": "La file d'attente des cotisations à valider par les administrateurs sera ici.",
   "members_empty_title": "Aucun membre pour l'instant",
   "members_empty_description": "Partagez l'identifiant de cette tontine pour inviter des personnes à la rejoindre.",
 

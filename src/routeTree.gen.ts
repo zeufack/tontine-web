@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
-import { Route as StyleGuideRouteImport } from './routes/style-guide'
 import { Route as AuthenticatedPlatformStaffRouteImport } from './routes/_authenticated/_platformStaff'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
 import { Route as AuthenticatedAppHomeRouteImport } from './routes/_authenticated/app/home'
@@ -49,11 +48,6 @@ const LoginRoute = LoginRouteImport.update({
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StyleGuideRoute = StyleGuideRouteImport.update({
-  id: '/style-guide',
-  path: '/style-guide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedPlatformStaffRoute =
@@ -172,7 +166,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
-  '/style-guide': typeof StyleGuideRoute
   '/app': typeof AuthenticatedAppRouteWithChildren
   '/app/home': typeof AuthenticatedAppHomeRoute
   '/app/notifications': typeof AuthenticatedAppNotificationsRoute
@@ -193,7 +186,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
-  '/style-guide': typeof StyleGuideRoute
   '/app': typeof AuthenticatedAppRouteWithChildren
   '/app/home': typeof AuthenticatedAppHomeRoute
   '/app/notifications': typeof AuthenticatedAppNotificationsRoute
@@ -216,7 +208,6 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
-  '/style-guide': typeof StyleGuideRoute
   '/_authenticated/_platformStaff': typeof AuthenticatedPlatformStaffRouteWithChildren
   '/_authenticated/app': typeof AuthenticatedAppRouteWithChildren
   '/_authenticated/app/home': typeof AuthenticatedAppHomeRoute
@@ -241,7 +232,6 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/register'
-    | '/style-guide'
     | '/app'
     | '/app/home'
     | '/app/notifications'
@@ -262,7 +252,6 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/register'
-    | '/style-guide'
     | '/app'
     | '/app/home'
     | '/app/notifications'
@@ -284,7 +273,6 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/login'
     | '/register'
-    | '/style-guide'
     | '/_authenticated/_platformStaff'
     | '/_authenticated/app'
     | '/_authenticated/app/home'
@@ -309,7 +297,6 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
-  StyleGuideRoute: typeof StyleGuideRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -340,13 +327,6 @@ declare module '@tanstack/react-router' {
       path: '/register'
       fullPath: '/register'
       preLoaderRoute: typeof RegisterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/style-guide': {
-      id: '/style-guide'
-      path: '/style-guide'
-      fullPath: '/style-guide'
-      preLoaderRoute: typeof StyleGuideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/_platformStaff': {
@@ -576,7 +556,6 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
-  StyleGuideRoute: StyleGuideRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

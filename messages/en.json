@@ -293,6 +293,8 @@
   "members_approve_cta": "Approve",
   "members_suspend_cta": "Suspend",
   "members_action_error": "Failed to update this member.",
+  "tontine_settings_placeholder": "Tontine configuration will live here: currency, contribution amount, payout strategy and roles.",
+  "validation_placeholder": "The pending-contribution queue for admins will live here.",
   "members_empty_title": "No members yet",
   "members_empty_description": "Share this tontine's ID to invite people to join.",
 

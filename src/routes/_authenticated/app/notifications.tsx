@@ -5,6 +5,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { PageContainer } from "#/components/layout/page-container.tsx";
+import { PageHeader } from "#/components/layout/page-header.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Card,
@@ -104,10 +106,11 @@ function NotificationsPage() {
 
 	if (!preferences) {
 		return (
-			<div className="flex flex-col gap-4 p-8">
+			<PageContainer width="narrow">
+				<PageHeader title={m.notifications_title()} />
 				<Skeleton className="h-40" />
 				<Skeleton className="h-40" />
-			</div>
+			</PageContainer>
 		);
 	}
 
@@ -120,8 +123,8 @@ function NotificationsPage() {
 	}
 
 	return (
-		<div className="flex flex-col gap-6 p-8">
-			<h1 className="text-2xl font-bold">{m.notifications_title()}</h1>
+		<PageContainer width="narrow">
+			<PageHeader title={m.notifications_title()} />
 
 			<Card>
 				<CardHeader>
@@ -227,6 +230,6 @@ function NotificationsPage() {
 					</Form>
 				</CardContent>
 			</Card>
-		</div>
+		</PageContainer>
 	);
 }
