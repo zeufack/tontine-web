@@ -109,12 +109,9 @@ function LoginPage() {
 					</Button>
 				</form>
 			</Form>
-			<Link
-				to="/public-tontines"
-				className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-			>
-				{m.login_browse_public_tontines_link()}
-			</Link>
+			<Button asChild variant="outline">
+				<Link to="/register">{m.login_register_cta()}</Link>
+			</Button>
 		</div>
 	);
 }

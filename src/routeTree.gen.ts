@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as PublicTontinesRouteImport } from './routes/public-tontines'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as StyleGuideRouteImport } from './routes/style-guide'
 import { Route as AuthenticatedPlatformStaffRouteImport } from './routes/_authenticated/_platformStaff'
@@ -45,11 +44,6 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PublicTontinesRoute = PublicTontinesRouteImport.update({
-  id: '/public-tontines',
-  path: '/public-tontines',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -177,7 +171,6 @@ const AuthenticatedAppTontinesTontineIdAdminValidationRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/public-tontines': typeof PublicTontinesRoute
   '/register': typeof RegisterRoute
   '/style-guide': typeof StyleGuideRoute
   '/app': typeof AuthenticatedAppRouteWithChildren
@@ -199,7 +192,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/public-tontines': typeof PublicTontinesRoute
   '/register': typeof RegisterRoute
   '/style-guide': typeof StyleGuideRoute
   '/app': typeof AuthenticatedAppRouteWithChildren
@@ -223,7 +215,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/login': typeof LoginRoute
-  '/public-tontines': typeof PublicTontinesRoute
   '/register': typeof RegisterRoute
   '/style-guide': typeof StyleGuideRoute
   '/_authenticated/_platformStaff': typeof AuthenticatedPlatformStaffRouteWithChildren
@@ -249,7 +240,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
-    | '/public-tontines'
     | '/register'
     | '/style-guide'
     | '/app'
@@ -271,7 +261,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
-    | '/public-tontines'
     | '/register'
     | '/style-guide'
     | '/app'
@@ -294,7 +283,6 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/login'
-    | '/public-tontines'
     | '/register'
     | '/style-guide'
     | '/_authenticated/_platformStaff'
@@ -320,7 +308,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   LoginRoute: typeof LoginRoute
-  PublicTontinesRoute: typeof PublicTontinesRoute
   RegisterRoute: typeof RegisterRoute
   StyleGuideRoute: typeof StyleGuideRoute
 }
@@ -346,13 +333,6 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/public-tontines': {
-      id: '/public-tontines'
-      path: '/public-tontines'
-      fullPath: '/public-tontines'
-      preLoaderRoute: typeof PublicTontinesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -595,7 +575,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LoginRoute: LoginRoute,
-  PublicTontinesRoute: PublicTontinesRoute,
   RegisterRoute: RegisterRoute,
   StyleGuideRoute: StyleGuideRoute,
 }

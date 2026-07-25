@@ -12,7 +12,7 @@
   "login_password_label": "Password",
   "login_submit_cta": "Log in",
   "login_error_invalid_credentials": "Incorrect email or password.",
-  "login_browse_public_tontines_link": "Browse public tontines",
+  "login_register_cta": "Create an account",
 
   "register_title": "Create an account",
   "register_email_label": "Email",
@@ -34,16 +34,6 @@
   "nav_notifications_link": "Notifications",
   "tontine_switcher_label": "Your tontines",
 
-  "public_tontines_title": "Public tontines",
-  "public_tontines_description": "Browse joinable tontines. Log in to request to join one.",
-  "public_tontines_empty": "No public tontines available right now.",
-  "public_tontines_member_count": "{count} members",
-  "public_tontines_login_cta": "Log in",
-  "public_tontines_register_cta": "Create an account",
-  "public_tontines_load_error": "Failed to load public tontines.",
-
-  "join_cta": "Join",
-  "join_success_active": "You've joined {name}.",
   "join_success_active_generic": "You've joined the tontine.",
   "join_success_pending": "Request sent — pending approval.",
   "join_error": "Failed to join this tontine.",
@@ -80,7 +70,6 @@
   "dashboard_empty_title": "No tontines yet",
   "dashboard_empty_description": "Create your first tontine to get started.",
   "dashboard_empty_cta": "Create a tontine",
-  "dashboard_browse_public_cta": "Browse public tontines",
   "dashboard_join_cta": "Join a tontine",
   "dashboard_participant_count": "{count} participants",
   "dashboard_view_details_cta": "View details",

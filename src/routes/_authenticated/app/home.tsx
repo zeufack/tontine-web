@@ -56,9 +56,6 @@ function DashboardPage() {
 			<div className="flex items-center justify-between gap-4">
 				<h1 className="text-2xl font-bold">{m.dashboard_title()}</h1>
 				<div className="flex gap-2">
-					<Button asChild variant="outline" size="sm">
-						<Link to="/public-tontines">{m.dashboard_browse_public_cta()}</Link>
-					</Button>
 					<JoinByIdDialog />
 				</div>
 			</div>
