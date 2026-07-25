@@ -73,6 +73,20 @@ The route skeleton built so far (`src/routes/`) doesn't match this IA in several
 
 **On the built `/admin/*` backoffice specifically:** PRD §8.0 states plainly that the backend has **no platform-wide staff concept** — every role is scoped to one tontine via `TontineAdministrator`, confirmed by direct backend inspection (no `roles` field on `User`, no `/admin`/`/bo` endpoints in `openapi.json`, the one place that gestures at cross-tontine admin — `OwnershipGuard`'s `allowAdmin` option — is dead code, never invoked with `allowAdmin: true` anywhere). Per PRD §8.1, only a handful of BO features are "buildable today" against existing endpoints: user lookup (`GET /users/:id`), tontine lookup (`GET /tontines/:id`), platform-wide dashboard stats (`GET /dashboard/stats`, already a non-PII aggregate), and contribution-validation escalation (`POST /contributions/validate`, though this itself implies a platform-staff-with-elevated-per-tontine-access model that doesn't exist yet). Recommendation: keep the already-built `/admin/*` route/guard scaffold as a placeholder for **BO's "buildable today" subset only**, clearly labeled as a separate internal product, and treat the rest (user suspension, disputes, audit log, cross-tontine reporting, `TontineType` catalog CRUD) as blocked on new backend work per PRD §8.0/§8.2 — don't build UI for those yet.
 
+**Update — the platform-staff gap above is now partially closed.** The backend has since added a real staff concept: `GET /auth/me/platform-staff` (self-check, any authenticated user may call it), plus `/admin/users`, `/admin/tontines`, `/admin/stats`, each requiring the caller hold a `platform:*:view` permission enforced server-side by `PlatformPermissionsGuard` (see `src/lib/backend-client/auth.ts`, `src/lib/backend-client/platform-admin.ts`). The frontend's `_platformStaff` route guard (`src/routes/_authenticated/_platformStaff.tsx`) calls the self-check and redirects non-staff — this is UX convenience layered on top of real server-side enforcement, not the security boundary itself, so it isn't URL-based security theater in the sense §3's principle warns against.
+
+### 3.1 Back Office / Web Client cohabitation (resolved)
+
+BO remains **one product decision** (per PRD §2/§8) implemented as **one deployable app** (this repo) for now — the product/deploy distinction matters: BO is conceptually separate, but nothing today justifies the operational cost of splitting it out. Resolved 2026-07-22:
+
+- **One app.** BO stays inside `tontine_web` — same `package.json`, same build, same route tree (`/admin/*` nested under `_authenticated/_platformStaff`) — rather than a second app in this workspace or a separate repo. Revisit only per the extraction trigger below.
+- **Shared session.** Staff authenticate through the same consumer `/login` flow as regular members; no separate BO login screen, no separate token/session lifetime. The `_platformStaff` guard's self-check plus backend `PlatformPermissionsGuard` (see update above) is the access model — not a parallel auth system.
+- **Shared design system.** BO composes the existing `src/components/ui/` primitives (denser `Table` layouts where needed) rather than adopting a distinct internal-tool visual language.
+- **Discoverable nav (built).** A "Back Office" link is conditionally rendered in the authenticated app shell's flat header nav (`src/components/app-shell.tsx`), driven by the new `usePlatformStaffStatus()` hook — not a profile/account dropdown, since none exists in that shell today. Renders nothing (no placeholder) while staff status is pending or `false`, so non-staff users see no layout flash.
+- **i18n: French-first, English backfilled.** BO strings run through the same Paraglide/`messages/{en,fr}.json` pipeline as the rest of the app (so `/fr/admin/*` and `/en/admin/*` both resolve cleanly), but French-only copy is fine to ship first — don't block a BO screen on having both locales ready.
+- **Explicit extraction trigger.** Split BO into its own app when either (a) it needs a release cadence independent of the Web Client's ship schedule, or (b) the currently-blocked feature set (user suspension, disputes, audit log, cross-tontine reporting, `TontineType` CRUD — see the "On the built `/admin/*`" paragraph above) actually lands on the backend and gets built, making the combined route tree too large to hold comfortably as one app.
+- **Already correct, no action needed:** `src/features/platform-admin/` is only imported from within the `_platformStaff` route subtree (verified by grep) — BO's data-fetching code doesn't leak into the Web Client's shipped bundle for regular users.
+
 ---
 
 ## 4. Roles & RBAC in the UI
@@ -182,16 +196,16 @@ Unchanged principle from v0.1: "J'ai payé" / "I've paid" framing, never "Pay no
 - ~~Phone vs. email identifier~~ → email, via Supabase Auth.
 - ~~Is there an OpenAPI spec?~~ → Yes: `tontine_backend/tontine/openapi.json`.
 - ~~Real-time bidding requirement~~ → Auctions are live and already implemented on the backend (WebSocket `RealtimeModule` + `/turns/:id/auction`), Phase 2 priority per PRD, not an open design question anymore.
+- ~~BO staff auth model~~ → Same Supabase-backed session as the Web Client, with a staff-status self-check (`GET /auth/me/platform-staff`) plus server-side `PlatformPermissionsGuard` on `/admin/*` endpoints — not a separate auth system. See §3.1.
 
 **Still genuinely open (new, from backend/PRD investigation):**
 1. **Payout-strategy execution gap:** the backend's lottery/bidding *strategy* subsystem (`src/strategies/`) is implemented and unit-tested but **has zero call sites from the live cycle/tontine services** — "the real, currently-executing tontine logic is entirely rotating" per the backend's own architecture doc. Auctions (turn-level bidding) work live, but that's a separate feature from "bidding as the tontine's payout strategy." Confirm with backend: when (if) will lottery/bidding-as-payout-strategy actually be wired up? Until then, the frontend should treat non-rotating tontine types as effectively unsupported end-to-end, whatever the wizard/UI lets a user pick.
 2. **Caller's effective permission set:** does any existing endpoint return it directly, or must the frontend compute it client-side from role/permission static tables? Blocks a real `usePermissions` implementation (§4).
 3. **Token refresh/logout:** `AuthService` has the methods, but **no controller route exists** for either. Blocks real session longevity — confirm with backend when these will be exposed.
 4. **`User` schema appears to leak `password`** in the OpenAPI-documented response shape for `POST /auth/register` and `GET /users/:id` — worth confirming this isn't also true at runtime (likely a `class-transformer`/`@Exclude()` gap), and flagging to backend regardless.
-5. **BO staff auth model** (PRD §10.1) — separate system, or same Supabase project with a staff claim?
-6. **Receipt/proof-of-payment upload** — a `paymentDetails.receiptUrl` field exists on `Contribution` but no upload endpoint was observed. Still open.
-7. **CORS** — see §1, needs a backend fix before any real integration testing is possible.
-8. **`ContributionFrequency` enum casing inconsistency** inside the backend itself: the create-DTO's enum (`DAILY|WEEKLY|MONTHLY`, uppercase, 3 values) differs from the entity/response enum (`daily|weekly|biweekly|monthly|quarterly|yearly|custom`, lowercase, 7 values) used everywhere else including `openapi.json`. A real trap for the frontend — sending `"DAILY"` on create but receiving `"daily"` back. Flag to backend, defensively normalize on the frontend in the meantime.
+5. **Receipt/proof-of-payment upload** — a `paymentDetails.receiptUrl` field exists on `Contribution` but no upload endpoint was observed. Still open.
+6. **CORS** — see §1, needs a backend fix before any real integration testing is possible.
+7. **`ContributionFrequency` enum casing inconsistency** inside the backend itself: the create-DTO's enum (`DAILY|WEEKLY|MONTHLY`, uppercase, 3 values) differs from the entity/response enum (`daily|weekly|biweekly|monthly|quarterly|yearly|custom`, lowercase, 7 values) used everywhere else including `openapi.json`. A real trap for the frontend — sending `"DAILY"` on create but receiving `"daily"` back. Flag to backend, defensively normalize on the frontend in the meantime.
 
 ---
 
