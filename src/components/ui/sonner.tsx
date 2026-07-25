@@ -11,6 +11,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
 	return (
 		<Sonner
 			theme="light"
+			// Top, not sonner's default bottom-right: the mobile bottom tab bar
+			// occupies that corner and would render over the toast.
+			position="top-center"
 			className="toaster group"
 			icons={{
 				success: <CircleCheckIcon className="size-4" />,

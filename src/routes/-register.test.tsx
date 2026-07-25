@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
 import {
 	createMemoryHistory,
-	createRoute,
 	createRootRoute,
+	createRoute,
 	createRouter,
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { m } from "#/paraglide/messages";
 
@@ -26,6 +32,7 @@ function renderRegisterPage() {
 		id: "/register",
 		path: "/register",
 		getParentRoute: () => rootRoute,
+		// biome-ignore lint/suspicious/noExplicitAny: `id`/`path` aren't in .update()'s public type; the generated route tree uses the same cast.
 	} as any);
 	// A stub destination so register's needs-confirmation navigation resolves
 	// against a real route in this test's tree.
@@ -46,9 +53,12 @@ function renderRegisterPage() {
 }
 
 async function submitRegisterForm() {
-	fireEvent.change(await screen.findByLabelText(m.register_first_name_label()), {
-		target: { value: "Ada" },
-	});
+	fireEvent.change(
+		await screen.findByLabelText(m.register_first_name_label()),
+		{
+			target: { value: "Ada" },
+		},
+	);
 	fireEvent.change(screen.getByLabelText(m.register_last_name_label()), {
 		target: { value: "Lovelace" },
 	});
@@ -61,7 +71,9 @@ async function submitRegisterForm() {
 	fireEvent.change(screen.getByLabelText(m.register_confirm_password_label()), {
 		target: { value: "supersecretpassword" },
 	});
-	fireEvent.click(screen.getByRole("button", { name: m.register_submit_cta() }));
+	fireEvent.click(
+		screen.getByRole("button", { name: m.register_submit_cta() }),
+	);
 }
 
 describe("RegisterPage", () => {
@@ -97,7 +109,9 @@ describe("RegisterPage", () => {
 	});
 
 	it("navigates to login with a confirm-email notice on needs-confirmation", async () => {
-		vi.mocked(registerAction).mockResolvedValue({ status: "needs-confirmation" });
+		vi.mocked(registerAction).mockResolvedValue({
+			status: "needs-confirmation",
+		});
 		const { router } = renderRegisterPage();
 
 		await submitRegisterForm();

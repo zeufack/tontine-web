@@ -3,16 +3,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { toast } from "sonner";
 
-import { TontineStatusBadge } from "#/components/tontine/tontine-status-badge.tsx";
+import { PageHeader } from "#/components/layout/page-header.tsx";
 import { Amount } from "#/components/ui/amount.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import {
-	Card,
-	CardContent,
-	CardHeader,
-	CardTitle,
-} from "#/components/ui/card.tsx";
-import { Skeleton } from "#/components/ui/skeleton.tsx";
+import { ErrorState } from "#/components/ui/error-state.tsx";
+import { StatCard, StatGrid } from "#/components/ui/stat-card.tsx";
 import { activateTontine, tontineQueries } from "#/features/tontines/api";
 import { m } from "#/paraglide/messages";
 
@@ -21,8 +16,11 @@ const MINIMUM_PARTICIPANTS_TO_ACTIVATE = 2;
 export const Route = createFileRoute(
 	"/_authenticated/app/tontines/$tontineId/overview",
 )({
-	validateSearch: (search: Record<string, unknown>) => ({
-		unauthorized: search.unauthorized === true,
+	// Optional for the same reason as /app/home — see the note there.
+	validateSearch: (
+		search: Record<string, unknown>,
+	): { unauthorized?: true } => ({
+		unauthorized: search.unauthorized === true ? true : undefined,
 	}),
 	component: OverviewPage,
 });
@@ -35,7 +33,7 @@ function OverviewPage() {
 
 	useEffect(() => {
 		if (unauthorized) {
-			toast.error("You don't have access to that section.");
+			toast.error(m.unauthorized_section_toast());
 			void navigate({
 				to: "/app/tontines/$tontineId/overview",
 				params: { tontineId },
@@ -45,8 +43,10 @@ function OverviewPage() {
 		}
 	}, [unauthorized, navigate, tontineId]);
 
-	const { data: tontine } = useQuery(tontineQueries.detail(tontineId));
-	const { data: statistics } = useQuery(tontineQueries.statistics(tontineId));
+	const tontineQuery = useQuery(tontineQueries.detail(tontineId));
+	const statisticsQuery = useQuery(tontineQueries.statistics(tontineId));
+	const tontine = tontineQuery.data;
+	const statistics = statisticsQuery.data;
 
 	const activateMutation = useMutation({
 		mutationFn: () => activateTontine(tontineId),
@@ -64,103 +64,79 @@ function OverviewPage() {
 		},
 	});
 
-	if (!tontine || !statistics) {
+	if (tontineQuery.isError || statisticsQuery.isError) {
 		return (
-			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-				<Skeleton className="h-28" />
-				<Skeleton className="h-28" />
-				<Skeleton className="h-28" />
-				<Skeleton className="h-28" />
-			</div>
+			<ErrorState
+				onRetry={() => {
+					void tontineQuery.refetch();
+					void statisticsQuery.refetch();
+				}}
+			/>
 		);
 	}
 
+	const isLoading = !tontine || !statistics;
 	const canActivate =
-		tontine.status === "draft" &&
+		tontine?.status === "draft" &&
 		tontine.participantCount >= MINIMUM_PARTICIPANTS_TO_ACTIVATE;
 
 	return (
-		<div className="flex flex-col gap-4">
-			<div className="flex items-center justify-between gap-4">
-				<div className="flex items-center gap-3">
-					<h2 className="text-xl font-semibold">{m.overview_title()}</h2>
-					<TontineStatusBadge status={tontine.status} />
-				</div>
-				{tontine.status === "draft" && (
-					<div className="flex flex-col items-end gap-1">
-						<Button
-							size="sm"
-							disabled={!canActivate || activateMutation.isPending}
-							onClick={() => activateMutation.mutate()}
-						>
-							{m.overview_activate_cta()}
-						</Button>
-						{!canActivate && (
-							<span className="text-xs text-muted-foreground">
-								{m.overview_activate_requires_participants({
-									count: MINIMUM_PARTICIPANTS_TO_ACTIVATE,
-								})}
-							</span>
-						)}
-					</div>
-				)}
-			</div>
+		<div className="flex flex-col gap-6">
+			<PageHeader
+				as="h2"
+				title={m.overview_title()}
+				actions={
+					tontine?.status === "draft" ? (
+						<div className="flex flex-col items-end gap-1">
+							<Button
+								size="sm"
+								disabled={!canActivate || activateMutation.isPending}
+								onClick={() => activateMutation.mutate()}
+							>
+								{m.overview_activate_cta()}
+							</Button>
+							{!canActivate && (
+								<span className="text-xs text-muted-foreground">
+									{m.overview_activate_requires_participants({
+										count: MINIMUM_PARTICIPANTS_TO_ACTIVATE,
+									})}
+								</span>
+							)}
+						</div>
+					) : null
+				}
+			/>
 
-			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-sm text-muted-foreground">
-							{m.overview_stats_participants_label()}
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<p className="text-2xl font-semibold">
-							{statistics.totalParticipants}
-						</p>
-					</CardContent>
-				</Card>
-
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-sm text-muted-foreground">
-							{m.overview_stats_total_contributed_label()}
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<Amount
-							value={statistics.totalContributed}
-							currency={tontine.currency}
-							className="text-2xl"
-						/>
-					</CardContent>
-				</Card>
-
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-sm text-muted-foreground">
-							{m.overview_stats_active_contributions_label()}
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<p className="text-2xl font-semibold">
-							{statistics.activeContributions}
-						</p>
-					</CardContent>
-				</Card>
-
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-sm text-muted-foreground">
-							{m.overview_stats_pending_contributions_label()}
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<p className="text-2xl font-semibold">
-							{statistics.pendingContributions}
-						</p>
-					</CardContent>
-				</Card>
-			</div>
+			<StatGrid>
+				<StatCard
+					isLoading={isLoading}
+					label={m.overview_stats_participants_label()}
+					value={statistics?.totalParticipants}
+				/>
+				<StatCard
+					isLoading={isLoading}
+					label={m.overview_stats_total_contributed_label()}
+					value={
+						statistics && tontine ? (
+							<Amount
+								value={statistics.totalContributed}
+								currency={tontine.currency}
+								size="display"
+							/>
+						) : null
+					}
+				/>
+				<StatCard
+					isLoading={isLoading}
+					label={m.overview_stats_active_contributions_label()}
+					value={statistics?.activeContributions}
+				/>
+				<StatCard
+					isLoading={isLoading}
+					label={m.overview_stats_pending_contributions_label()}
+					value={statistics?.pendingContributions}
+				/>
+			</StatGrid>
 		</div>
 	);
 }

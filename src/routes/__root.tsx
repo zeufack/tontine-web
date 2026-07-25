@@ -7,7 +7,12 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
+import {
+	NotFoundState,
+	RouteErrorState,
+} from "#/components/ui/error-state.tsx";
 import { Toaster } from "#/components/ui/sonner";
+import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import appCss from "../styles.css?url";
@@ -32,11 +37,14 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 				charSet: "utf-8",
 			},
 			{
+				// viewport-fit=cover is what makes env(safe-area-inset-*) resolve to
+				// a real value — without it the mobile bottom nav's safe-area padding
+				// silently computes to 0px on notched devices.
 				name: "viewport",
-				content: "width=device-width, initial-scale=1",
+				content: "width=device-width, initial-scale=1, viewport-fit=cover",
 			},
 			{
-				title: "TanStack Start Starter",
+				title: m.app_document_title(),
 			},
 		],
 		links: [
@@ -46,6 +54,8 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 			},
 		],
 	}),
+	errorComponent: ({ reset }) => <RouteErrorState reset={reset} />,
+	notFoundComponent: () => <NotFoundState />,
 	shellComponent: RootDocument,
 });
 

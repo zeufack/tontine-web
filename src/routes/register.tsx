@@ -1,9 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { AuthLayout } from "#/components/layout/auth-layout.tsx";
+import { Alert } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Form,
@@ -86,39 +88,49 @@ function RegisterPage() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-sm flex-col gap-6 p-8">
-			<h1 className="text-2xl font-bold">{m.register_title()}</h1>
+		<AuthLayout>
+			<div className="flex flex-col gap-2">
+				<h1 className="text-2xl font-semibold tracking-tight">
+					{m.register_title()}
+				</h1>
+				<p className="text-sm text-muted-foreground">{m.register_subtitle()}</p>
+			</div>
+
 			<Form {...form}>
 				<form
 					onSubmit={form.handleSubmit(onSubmit)}
 					className="flex flex-col gap-4"
 				>
-					<FormField
-						control={form.control}
-						name="firstName"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>{m.register_first_name_label()}</FormLabel>
-								<FormControl>
-									<Input autoComplete="given-name" {...field} />
-								</FormControl>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
-					<FormField
-						control={form.control}
-						name="lastName"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>{m.register_last_name_label()}</FormLabel>
-								<FormControl>
-									<Input autoComplete="family-name" {...field} />
-								</FormControl>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
+					{/* Paired once there's room — six stacked fields is a long column
+					    on anything wider than a phone. */}
+					<div className="grid gap-4 sm:grid-cols-2">
+						<FormField
+							control={form.control}
+							name="firstName"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>{m.register_first_name_label()}</FormLabel>
+									<FormControl>
+										<Input autoComplete="given-name" {...field} />
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="lastName"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>{m.register_last_name_label()}</FormLabel>
+									<FormControl>
+										<Input autoComplete="family-name" {...field} />
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+					</div>
 					<FormField
 						control={form.control}
 						name="email"
@@ -180,15 +192,31 @@ function RegisterPage() {
 						)}
 					/>
 					{submitError && (
-						<p role="alert" className="text-sm text-destructive">
+						<Alert role="alert" variant="destructive">
 							{submitError}
-						</p>
+						</Alert>
 					)}
-					<Button type="submit" disabled={form.formState.isSubmitting}>
+					<Button
+						type="submit"
+						size="lg"
+						className="w-full"
+						disabled={form.formState.isSubmitting}
+					>
 						{m.register_submit_cta()}
 					</Button>
 				</form>
 			</Form>
-		</div>
+
+			<p className="text-center text-sm text-muted-foreground">
+				{m.register_have_account_prompt()}{" "}
+				<Link
+					to="/login"
+					search={{ redirect: "/app/home" }}
+					className="font-medium text-primary underline-offset-4 hover:underline"
+				>
+					{m.register_login_cta()}
+				</Link>
+			</p>
+		</AuthLayout>
 	);
 }

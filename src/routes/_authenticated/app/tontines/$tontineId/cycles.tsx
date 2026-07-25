@@ -4,9 +4,15 @@ import { CalendarClock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { PageHeader } from "#/components/layout/page-header.tsx";
+import { Section } from "#/components/layout/section.tsx";
+import {
+	BeneficiaryStatusBadge,
+	CycleStatusBadge,
+	TurnStatusBadge,
+} from "#/components/tontine/status-badges.tsx";
 import { StrategyExplainer } from "#/components/tontine/strategy-explainer.tsx";
 import { Amount } from "#/components/ui/amount.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Card,
@@ -26,7 +32,9 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { EmptyState } from "#/components/ui/empty-state.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { Progress } from "#/components/ui/progress.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
+import { StatCard, StatGrid } from "#/components/ui/stat-card.tsx";
 import {
 	Table,
 	TableBody,
@@ -36,17 +44,15 @@ import {
 	TableRow,
 } from "#/components/ui/table.tsx";
 import {
-	type BeneficiaryStatus,
 	type Cycle,
-	type CycleStatus,
 	createCycle,
 	cycleQueries,
 	startCycle,
 	type Turn,
-	type TurnStatus,
 } from "#/features/cycles/api";
 import { tontineQueries } from "#/features/tontines/api";
 import { useTontineRole } from "#/features/tontines/use-tontine-role";
+import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute(
@@ -54,63 +60,6 @@ export const Route = createFileRoute(
 )({
 	component: CyclesPage,
 });
-
-const CYCLE_STATUS_VARIANT: Record<
-	CycleStatus,
-	"secondary" | "success" | "outline" | "destructive"
-> = {
-	pending: "secondary",
-	active: "success",
-	completed: "outline",
-	cancelled: "destructive",
-};
-
-const CYCLE_STATUS_LABEL: Record<CycleStatus, () => string> = {
-	pending: m.cycle_status_pending,
-	active: m.cycle_status_active,
-	completed: m.cycle_status_completed,
-	cancelled: m.cycle_status_cancelled,
-};
-
-const TURN_STATUS_VARIANT: Record<
-	TurnStatus,
-	"secondary" | "success" | "warning" | "outline" | "destructive"
-> = {
-	scheduled: "secondary",
-	in_progress: "warning",
-	completed: "success",
-	skipped: "outline",
-	cancelled: "destructive",
-	pending_auction: "secondary",
-	auction_open: "warning",
-};
-
-const TURN_STATUS_LABEL: Record<TurnStatus, () => string> = {
-	scheduled: m.turn_status_scheduled,
-	in_progress: m.turn_status_in_progress,
-	completed: m.turn_status_completed,
-	skipped: m.turn_status_skipped,
-	cancelled: m.turn_status_cancelled,
-	pending_auction: m.turn_status_pending_auction,
-	auction_open: m.turn_status_auction_open,
-};
-
-const BENEFICIARY_STATUS_VARIANT: Record<
-	BeneficiaryStatus,
-	"secondary" | "success" | "warning" | "destructive"
-> = {
-	designated: "secondary",
-	confirmed: "warning",
-	paid: "success",
-	cancelled: "destructive",
-};
-
-const BENEFICIARY_STATUS_LABEL: Record<BeneficiaryStatus, () => string> = {
-	designated: m.beneficiary_status_designated,
-	confirmed: m.beneficiary_status_confirmed,
-	paid: m.beneficiary_status_paid,
-	cancelled: m.beneficiary_status_cancelled,
-};
 
 function CyclesPage() {
 	const { tontineId } = Route.useParams();
@@ -165,7 +114,7 @@ function CyclesPage() {
 	return (
 		<div className="flex flex-col gap-8">
 			<div className="flex flex-col gap-3">
-				<h2 className="text-xl font-semibold">{m.cycles_title()}</h2>
+				<PageHeader as="h2" title={m.cycles_title()} />
 				<StrategyExplainer strategy={tontine.payoutStrategy} />
 			</div>
 
@@ -210,10 +159,7 @@ function CyclesPage() {
 				/>
 			)}
 
-			<div className="flex flex-col gap-3 border-t pt-6">
-				<h3 className="text-sm font-semibold text-muted-foreground">
-					{m.cycles_history_title()}
-				</h3>
+			<Section separated title={m.cycles_history_title()}>
 				{!cycleHistory || cycleHistory.length === 0 ? (
 					<p className="text-sm text-muted-foreground">
 						{m.cycles_history_empty()}
@@ -232,9 +178,7 @@ function CyclesPage() {
 								<TableRow key={historyCycle.id}>
 									<TableCell>{historyCycle.cycleNumber}</TableCell>
 									<TableCell>
-										<Badge variant={CYCLE_STATUS_VARIANT[historyCycle.status]}>
-											{CYCLE_STATUS_LABEL[historyCycle.status]()}
-										</Badge>
+										<CycleStatusBadge status={historyCycle.status} />
 									</TableCell>
 									<TableCell>
 										<Amount
@@ -247,7 +191,7 @@ function CyclesPage() {
 						</TableBody>
 					</Table>
 				)}
-			</div>
+			</Section>
 		</div>
 	);
 }
@@ -319,38 +263,19 @@ function CurrentCycleSection({
 }) {
 	return (
 		<div className="flex flex-col gap-6">
-			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-sm text-muted-foreground">
-							{m.cycles_current_cycle_label({ number: cycle.cycleNumber })}
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<Badge variant={CYCLE_STATUS_VARIANT[cycle.status]}>
-							{CYCLE_STATUS_LABEL[cycle.status]()}
-						</Badge>
-					</CardContent>
-				</Card>
+			<StatGrid className="sm:grid-cols-2 lg:grid-cols-2">
+				<StatCard
+					label={m.cycles_current_cycle_label({ number: cycle.cycleNumber })}
+					value={<CycleStatusBadge status={cycle.status} />}
+				/>
+				<StatCard
+					label={m.cycles_stats_completion_label()}
+					value={`${Math.round(cycle.completionPercentage)}%`}
+					hint={<Progress value={Math.round(cycle.completionPercentage)} />}
+				/>
+			</StatGrid>
 
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-sm text-muted-foreground">
-							{m.cycles_stats_completion_label()}
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<p className="text-2xl font-semibold">
-							{Math.round(cycle.completionPercentage)}%
-						</p>
-					</CardContent>
-				</Card>
-			</div>
-
-			<div className="flex flex-col gap-3">
-				<h3 className="text-sm font-semibold text-muted-foreground">
-					{m.cycles_schedule_title()}
-				</h3>
+			<Section title={m.cycles_schedule_title()}>
 				<Table>
 					<TableHeader>
 						<TableRow>
@@ -367,26 +292,16 @@ function CurrentCycleSection({
 							<TableRow key={turn.id}>
 								<TableCell>{turn.turnNumber}</TableCell>
 								<TableCell>{turn.participantName ?? "—"}</TableCell>
+								<TableCell>{formatDate(turn.scheduledDate)}</TableCell>
 								<TableCell>
-									{new Date(turn.scheduledDate).toLocaleDateString()}
-								</TableCell>
-								<TableCell>
-									<Badge variant={TURN_STATUS_VARIANT[turn.status]}>
-										{TURN_STATUS_LABEL[turn.status]()}
-									</Badge>
+									<TurnStatusBadge status={turn.status} />
 								</TableCell>
 								<TableCell>
 									<Amount value={turn.contributionAmount} currency={currency} />
 								</TableCell>
 								<TableCell>
 									{turn.beneficiaryStatus ? (
-										<Badge
-											variant={
-												BENEFICIARY_STATUS_VARIANT[turn.beneficiaryStatus]
-											}
-										>
-											{BENEFICIARY_STATUS_LABEL[turn.beneficiaryStatus]()}
-										</Badge>
+										<BeneficiaryStatusBadge status={turn.beneficiaryStatus} />
 									) : (
 										"—"
 									)}
@@ -395,7 +310,7 @@ function CurrentCycleSection({
 						))}
 					</TableBody>
 				</Table>
-			</div>
+			</Section>
 		</div>
 	);
 }

@@ -1,5 +1,14 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { getTontineMembership } from "#/features/tontines/api";
+import { ArrowLeftIcon } from "lucide-react";
+
+import { type NavTabItem, NavTabs } from "#/components/layout/nav-tabs.tsx";
+import { PageContainer } from "#/components/layout/page-container.tsx";
+import { PageHeader } from "#/components/layout/page-header.tsx";
+import { TontineStatusBadge } from "#/components/tontine/status-badges.tsx";
+import { Skeleton } from "#/components/ui/skeleton.tsx";
+import { getTontineMembership, tontineQueries } from "#/features/tontines/api";
+import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_authenticated/app/tontines/$tontineId")(
 	{
@@ -10,49 +19,77 @@ export const Route = createFileRoute("/_authenticated/app/tontines/$tontineId")(
 	},
 );
 
+/**
+ * Owns the `<h1>` for this whole subtree — it's the tontine's name, so each
+ * tab leaf drops to `<h2>`. Before, the shell rendered only a `<nav>` and the
+ * leaves started at `<h2>`, leaving the section with no `<h1>` at all and a
+ * skipped heading level.
+ */
 function TontineShell() {
 	const { tontineId } = Route.useParams();
 	const { membership } = Route.useRouteContext();
+	const { data: tontine } = useQuery(tontineQueries.detail(tontineId));
+
+	const tabs: NavTabItem[] = [
+		{
+			to: "/app/tontines/$tontineId/overview",
+			params: { tontineId },
+			label: m.tontine_tab_overview(),
+		},
+		{
+			to: "/app/tontines/$tontineId/members",
+			params: { tontineId },
+			label: m.tontine_tab_members(),
+		},
+		{
+			to: "/app/tontines/$tontineId/contributions",
+			params: { tontineId },
+			label: m.tontine_tab_contributions(),
+		},
+		{
+			to: "/app/tontines/$tontineId/cycles",
+			params: { tontineId },
+			label: m.tontine_tab_cycles(),
+		},
+		...(membership.isAdmin
+			? ([
+					{
+						to: "/app/tontines/$tontineId/validation",
+						params: { tontineId },
+						label: m.tontine_tab_validation(),
+					},
+					{
+						to: "/app/tontines/$tontineId/settings",
+						params: { tontineId },
+						label: m.tontine_tab_settings(),
+					},
+				] satisfies NavTabItem[])
+			: []),
+	];
 
 	return (
-		<div className="p-8">
-			<nav className="flex gap-4 border-b pb-4 text-sm font-medium">
+		<PageContainer>
+			<div className="flex flex-col gap-4">
+				{/* The mobile stand-in for the desktop sidebar's tontine switcher. */}
 				<Link
-					to="/app/tontines/$tontineId/overview"
-					params={{ tontineId }}
-					search={{ unauthorized: false }}
+					to="/app/home"
+					className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground lg:hidden"
 				>
-					Overview
+					<ArrowLeftIcon className="size-4" />
+					{m.nav_back_to_tontines()}
 				</Link>
-				<Link to="/app/tontines/$tontineId/members" params={{ tontineId }}>
-					Members
-				</Link>
-				<Link
-					to="/app/tontines/$tontineId/contributions"
-					params={{ tontineId }}
-				>
-					Contributions
-				</Link>
-				<Link to="/app/tontines/$tontineId/cycles" params={{ tontineId }}>
-					Cycles
-				</Link>
-				{membership.isAdmin && (
-					<>
-						<Link
-							to="/app/tontines/$tontineId/validation"
-							params={{ tontineId }}
-						>
-							Validation
-						</Link>
-						<Link to="/app/tontines/$tontineId/settings" params={{ tontineId }}>
-							Settings
-						</Link>
-					</>
-				)}
-			</nav>
-			<div className="mt-4">
-				<Outlet />
+
+				<PageHeader
+					title={tontine?.name ?? <Skeleton className="h-8 w-48" />}
+					badge={
+						tontine ? <TontineStatusBadge status={tontine.status} /> : null
+					}
+				/>
+
+				<NavTabs items={tabs} ariaLabel={m.nav_tontine_label()} />
 			</div>
-		</div>
+
+			<Outlet />
+		</PageContainer>
 	);
 }

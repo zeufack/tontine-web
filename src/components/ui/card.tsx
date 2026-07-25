@@ -1,3 +1,4 @@
+import { Slot } from "radix-ui";
 import type * as React from "react";
 
 import { cn } from "#/lib/utils.ts";
@@ -28,9 +29,20 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 	);
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+/**
+ * Renders a `div` by default. Pass `asChild` with a real heading when the card
+ * title is a document section worth appearing in the heading outline — a stat
+ * tile's label is not, a tontine's name is.
+ */
+function CardTitle({
+	className,
+	asChild = false,
+	...props
+}: React.ComponentProps<"div"> & { asChild?: boolean }) {
+	const Comp = asChild ? Slot.Root : "div";
+
 	return (
-		<div
+		<Comp
 			data-slot="card-title"
 			className={cn("leading-none font-semibold", className)}
 			{...props}

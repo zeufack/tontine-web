@@ -1,10 +1,10 @@
-import { QueryClient } from "@tanstack/react-query";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
-import type { ReactNode } from "react";
-import TanstackQueryProvider, {
-	getContext,
-} from "./integrations/tanstack-query/root-provider";
+import {
+	NotFoundState,
+	RouteErrorState,
+} from "#/components/ui/error-state.tsx";
+import { getContext } from "./integrations/tanstack-query/root-provider";
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime";
 import { routeTree } from "./routeTree.gen";
 
@@ -17,6 +17,10 @@ export function getRouter() {
 		scrollRestoration: true,
 		defaultPreload: "intent",
 		defaultPreloadStaleTime: 0,
+		// Without these, an unmatched URL or an uncaught loader/render error
+		// falls through to TanStack Router's unstyled built-in fallback.
+		defaultErrorComponent: ({ reset }) => <RouteErrorState reset={reset} />,
+		defaultNotFoundComponent: () => <NotFoundState />,
 		rewrite: {
 			input: ({ url }) => deLocalizeUrl(url),
 			output: ({ url }) => localizeUrl(url),

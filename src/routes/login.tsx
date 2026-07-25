@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { AuthLayout } from "#/components/layout/auth-layout.tsx";
+import { Alert } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Form,
@@ -72,16 +74,20 @@ function LoginPage() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-sm flex-col gap-6 p-8">
-			<h1 className="text-2xl font-bold">{m.login_title()}</h1>
+		<AuthLayout>
+			<div className="flex flex-col gap-2">
+				<h1 className="text-2xl font-semibold tracking-tight">
+					{m.login_title()}
+				</h1>
+				<p className="text-sm text-muted-foreground">{m.login_subtitle()}</p>
+			</div>
+
 			{notice === "confirm-email" && (
-				<p
-					role="status"
-					className="rounded-md border bg-muted p-3 text-sm text-muted-foreground"
-				>
+				<Alert role="status" variant="info">
 					{m.login_notice_confirm_email()}
-				</p>
+				</Alert>
 			)}
+
 			<Form {...form}>
 				<form
 					onSubmit={form.handleSubmit(onSubmit)}
@@ -118,18 +124,32 @@ function LoginPage() {
 						)}
 					/>
 					{submitError && (
-						<p role="alert" className="text-sm text-destructive">
+						<Alert role="alert" variant="destructive">
 							{submitError}
-						</p>
+						</Alert>
 					)}
-					<Button type="submit" disabled={form.formState.isSubmitting}>
+					<Button
+						type="submit"
+						size="lg"
+						className="w-full"
+						disabled={form.formState.isSubmitting}
+					>
 						{m.login_submit_cta()}
 					</Button>
 				</form>
 			</Form>
-			<Button asChild variant="outline">
-				<Link to="/register">{m.login_register_cta()}</Link>
-			</Button>
-		</div>
+
+			{/* A sentence, not a second full-width button — registering is a
+			    secondary path and shouldn't compete with the submit CTA. */}
+			<p className="text-center text-sm text-muted-foreground">
+				{m.login_no_account_prompt()}{" "}
+				<Link
+					to="/register"
+					className="font-medium text-primary underline-offset-4 hover:underline"
+				>
+					{m.login_register_cta()}
+				</Link>
+			</p>
+		</AuthLayout>
 	);
 }

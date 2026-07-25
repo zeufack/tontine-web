@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getLoginErrorMessage, getRegisterErrorMessage } from "./auth-error-message";
 import { m } from "#/paraglide/messages";
+import {
+	getLoginErrorMessage,
+	getRegisterErrorMessage,
+} from "./auth-error-message";
 
 describe("getLoginErrorMessage", () => {
 	it("maps an unauthorized status to the invalid-credentials message", () => {

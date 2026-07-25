@@ -6,7 +6,13 @@ import {
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { m } from "#/paraglide/messages";
 
@@ -25,6 +31,7 @@ function renderLoginPage(initialEntry = "/login") {
 		id: "/login",
 		path: "/login",
 		getParentRoute: () => rootRoute,
+		// biome-ignore lint/suspicious/noExplicitAny: `id`/`path` aren't in .update()'s public type; the generated route tree uses the same cast.
 	} as any);
 	const routeTree = rootRoute.addChildren([loginRoute]);
 	const router = createRouter({
@@ -70,7 +77,9 @@ describe("LoginPage", () => {
 		await submitLoginForm();
 
 		await waitFor(() => {
-			expect(screen.getByRole("alert").textContent).toBe(m.login_error_generic());
+			expect(screen.getByRole("alert").textContent).toBe(
+				m.login_error_generic(),
+			);
 		});
 	});
 

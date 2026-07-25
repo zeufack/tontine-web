@@ -3,8 +3,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 
+import { PageContainer } from "#/components/layout/page-container.tsx";
+import { PageHeader } from "#/components/layout/page-header.tsx";
 import { StrategyExplainer } from "#/components/tontine/strategy-explainer.tsx";
 import { Amount } from "#/components/ui/amount.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -107,6 +110,13 @@ function NewTontinePage() {
 				params: { tontineId: tontine.id },
 			});
 		},
+		onError: (error) => {
+			// Without this the submit button simply re-enabled and nothing else
+			// happened — a silent failure at the very end of a four-step wizard.
+			toast.error(
+				error instanceof Error ? error.message : m.wizard_create_error(),
+			);
+		},
 	});
 
 	const steps = [
@@ -143,8 +153,16 @@ function NewTontinePage() {
 	}
 
 	return (
-		<div className="mx-auto flex max-w-2xl flex-col gap-6 p-8">
-			<Stepper steps={steps} currentStep={step} />
+		<PageContainer width="narrow">
+			<PageHeader title={m.wizard_submit_cta()} />
+			<Stepper
+				steps={steps}
+				currentStep={step}
+				mobileLabel={m.wizard_step_progress({
+					current: step + 1,
+					total: steps.length,
+				})}
+			/>
 			<Form {...form}>
 				<form
 					onSubmit={form.handleSubmit(onSubmit)}
@@ -472,6 +490,6 @@ function NewTontinePage() {
 					</div>
 				</form>
 			</Form>
-		</div>
+		</PageContainer>
 	);
 }

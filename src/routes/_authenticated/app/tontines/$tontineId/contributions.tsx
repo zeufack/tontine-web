@@ -10,7 +10,7 @@ import {
 	CONTRIBUTION_METHOD_LABEL,
 	ContributionMethodPicker,
 } from "#/components/tontine/contribution-method-picker.tsx";
-import { ContributionStatusBadge } from "#/components/tontine/contribution-status-badge.tsx";
+import { ContributionStatusBadge } from "#/components/tontine/status-badges.tsx";
 import { Amount } from "#/components/ui/amount.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";

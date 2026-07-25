@@ -4,7 +4,9 @@ import { Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { TontineStatusBadge } from "#/components/tontine/tontine-status-badge.tsx";
+import { PageContainer } from "#/components/layout/page-container.tsx";
+import { PageHeader } from "#/components/layout/page-header.tsx";
+import { TontineStatusBadge } from "#/components/tontine/status-badges.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Card,
@@ -24,13 +26,18 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { EmptyState } from "#/components/ui/empty-state.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { QueryState } from "#/components/ui/query-state.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { joinTontine, tontineQueries } from "#/features/tontines/api";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_authenticated/app/home")({
-	validateSearch: (search: Record<string, unknown>) => ({
-		unauthorized: search.unauthorized === true,
+	// Optional, not `boolean` — a required search param would force every
+	// `<Link to="/app/home">` in the app to pass `search={{ unauthorized: false }}`.
+	validateSearch: (
+		search: Record<string, unknown>,
+	): { unauthorized?: true } => ({
+		unauthorized: search.unauthorized === true ? true : undefined,
 	}),
 	component: DashboardPage,
 });
@@ -38,11 +45,11 @@ export const Route = createFileRoute("/_authenticated/app/home")({
 function DashboardPage() {
 	const { unauthorized } = Route.useSearch();
 	const navigate = useNavigate();
-	const { data: tontines, isPending } = useQuery(tontineQueries.mine());
+	const tontinesQuery = useQuery(tontineQueries.mine());
 
 	useEffect(() => {
 		if (unauthorized) {
-			toast.error("You don't have access to that section.");
+			toast.error(m.unauthorized_section_toast());
 			void navigate({
 				to: "/app/home",
 				search: { unauthorized: undefined },
@@ -52,70 +59,81 @@ function DashboardPage() {
 	}, [unauthorized, navigate]);
 
 	return (
-		<div className="p-8">
-			<div className="flex items-center justify-between gap-4">
-				<h1 className="text-2xl font-bold">{m.dashboard_title()}</h1>
-				<div className="flex gap-2">
-					<JoinByIdDialog />
-				</div>
-			</div>
-
-			{isPending && (
-				<div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-					<Skeleton className="h-40" />
-					<Skeleton className="h-40" />
-					<Skeleton className="h-40" />
-				</div>
-			)}
-
-			{!isPending && tontines && tontines.length === 0 && (
-				<EmptyState
-					className="mt-6"
-					icon={Wallet}
-					title={m.dashboard_empty_title()}
-					description={m.dashboard_empty_description()}
-					action={
-						<Button asChild size="sm">
+		<PageContainer>
+			<PageHeader
+				title={m.dashboard_title()}
+				actions={
+					<>
+						<JoinByIdDialog />
+						<Button asChild>
 							<Link to="/app/tontines/new">{m.dashboard_empty_cta()}</Link>
 						</Button>
-					}
-				/>
-			)}
+					</>
+				}
+			/>
 
-			{!isPending && tontines && tontines.length > 0 && (
-				<div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-					{tontines.map((tontine) => (
-						<Card key={tontine.id}>
-							<CardHeader>
-								<div className="flex items-center justify-between gap-2">
-									<CardTitle>{tontine.name}</CardTitle>
-									<TontineStatusBadge status={tontine.status} />
-								</div>
-							</CardHeader>
-							<CardContent>
-								<p className="text-sm text-muted-foreground">
-									{m.dashboard_participant_count({
-										count: tontine.participantCount,
-									})}
-								</p>
-							</CardContent>
-							<CardFooter>
-								<Button asChild size="sm">
-									<Link
-										to="/app/tontines/$tontineId/overview"
-										params={{ tontineId: tontine.id }}
-									>
-										{m.dashboard_view_details_cta()}
-									</Link>
-								</Button>
-							</CardFooter>
-						</Card>
-					))}
-				</div>
-			)}
-		</div>
+			<QueryState
+				query={tontinesQuery}
+				isEmpty={(tontines) => tontines.length === 0}
+				skeleton={
+					<div className={TONTINE_GRID}>
+						<Skeleton className="h-44" />
+						<Skeleton className="h-44" />
+						<Skeleton className="h-44" />
+					</div>
+				}
+				empty={
+					<EmptyState
+						icon={Wallet}
+						title={m.dashboard_empty_title()}
+						description={m.dashboard_empty_description()}
+						action={
+							<Button asChild size="sm">
+								<Link to="/app/tontines/new">{m.dashboard_empty_cta()}</Link>
+							</Button>
+						}
+					/>
+				}
+			>
+				{(tontines) => (
+					<div className={TONTINE_GRID}>
+						{tontines.map((tontine) => (
+							<Card key={tontine.id}>
+								<CardHeader>
+									<div className="flex items-start justify-between gap-2">
+										<CardTitle asChild>
+											<h2 className="min-w-0 truncate">{tontine.name}</h2>
+										</CardTitle>
+										<TontineStatusBadge status={tontine.status} />
+									</div>
+								</CardHeader>
+								<CardContent>
+									<p className="text-sm text-muted-foreground">
+										{m.dashboard_participant_count({
+											count: tontine.participantCount,
+										})}
+									</p>
+								</CardContent>
+								<CardFooter>
+									<Button asChild size="sm" variant="outline">
+										<Link
+											to="/app/tontines/$tontineId/overview"
+											params={{ tontineId: tontine.id }}
+										>
+											{m.dashboard_view_details_cta()}
+										</Link>
+									</Button>
+								</CardFooter>
+							</Card>
+						))}
+					</div>
+				)}
+			</QueryState>
+		</PageContainer>
 	);
 }
+
+const TONTINE_GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
 
 /**
  * The only real way today to join a non-public tontine: there's no
@@ -141,7 +159,6 @@ function JoinByIdDialog() {
 				await navigate({
 					to: "/app/tontines/$tontineId/overview",
 					params: { tontineId: result.id },
-					search: { unauthorized: false },
 				});
 			} else {
 				toast.success(m.join_success_pending());

@@ -10,17 +10,22 @@ type Locale = (typeof locales)[number];
 
 export default function ParaglideLocaleSwitcher({
 	onLocaleChange,
+	compact = false,
 }: {
 	onLocaleChange?: (locale: Locale) => void;
+	/** Drop the "current locale" caption — for chrome where the pills speak for themselves. */
+	compact?: boolean;
 }) {
 	const currentLocale = getLocale();
 
 	return (
 		<fieldset className="flex items-center gap-2 border-0 p-0 m-0">
 			<legend className="sr-only">{m.language_label()}</legend>
-			<span className="text-sm text-muted-foreground">
-				{m.current_locale({ locale: currentLocale })}
-			</span>
+			{compact ? null : (
+				<span className="text-sm text-muted-foreground">
+					{m.current_locale({ locale: currentLocale })}
+				</span>
+			)}
 			<div className="flex gap-1">
 				{locales.map((locale) => (
 					<button

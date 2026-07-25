@@ -8,12 +8,13 @@ import {
 	type SortingState,
 	useReactTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, UsersIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { ParticipantStatusBadge } from "#/components/tontine/participant-status-badge.tsx";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar.tsx";
+import { PageHeader } from "#/components/layout/page-header.tsx";
+import { MemberIdentity } from "#/components/tontine/member-identity.tsx";
+import { ParticipantStatusBadge } from "#/components/tontine/status-badges.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Card,
@@ -22,6 +23,8 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#/components/ui/card.tsx";
+import { EmptyState } from "#/components/ui/empty-state.tsx";
+import { QueryState } from "#/components/ui/query-state.tsx";
 import {
 	Table,
 	TableBody,
@@ -30,6 +33,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table.tsx";
+import { TableSkeleton } from "#/components/ui/table-skeleton.tsx";
 import {
 	activateMember,
 	type Member,
@@ -37,6 +41,7 @@ import {
 	suspendMember,
 } from "#/features/members/api";
 import { useTontineRole } from "#/features/tontines/use-tontine-role";
+import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute(
@@ -44,15 +49,6 @@ export const Route = createFileRoute(
 )({
 	component: MembersPage,
 });
-
-function initials(name: string): string {
-	return name
-		.split(" ")
-		.filter(Boolean)
-		.slice(0, 2)
-		.map((part) => part[0]?.toUpperCase())
-		.join("");
-}
 
 function SortableHeader({
 	label,
@@ -86,7 +82,8 @@ function MembersPage() {
 	const queryClient = useQueryClient();
 	const [sorting, setSorting] = useState<SortingState>([]);
 
-	const { data: members } = useQuery(memberQueries.list(tontineId));
+	const membersQuery = useQuery(memberQueries.list(tontineId));
+	const members = membersQuery.data;
 
 	async function invalidateMembers() {
 		await queryClient.invalidateQueries({
@@ -132,17 +129,7 @@ function MembersPage() {
 					/>
 				),
 				cell: ({ row }) => (
-					<div className="flex items-center gap-2">
-						<Avatar>
-							<AvatarFallback>{initials(row.original.name)}</AvatarFallback>
-						</Avatar>
-						<div className="flex flex-col">
-							<span className="font-medium">{row.original.name}</span>
-							<span className="text-xs text-muted-foreground">
-								{row.original.email}
-							</span>
-						</div>
-					</div>
+					<MemberIdentity name={row.original.name} email={row.original.email} />
 				),
 			},
 			{
@@ -169,10 +156,7 @@ function MembersPage() {
 						onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 					/>
 				),
-				cell: ({ row }) =>
-					row.original.joinedAt
-						? new Date(row.original.joinedAt).toLocaleDateString()
-						: "—",
+				cell: ({ row }) => formatDate(row.original.joinedAt),
 			},
 		];
 
@@ -212,7 +196,7 @@ function MembersPage() {
 
 	return (
 		<div className="flex flex-col gap-6">
-			<h2 className="text-xl font-semibold">{m.members_title()}</h2>
+			<PageHeader as="h2" title={m.members_title()} />
 
 			{isAdmin && pendingMembers.length > 0 && (
 				<Card>
@@ -228,17 +212,7 @@ function MembersPage() {
 								key={member.id}
 								className="flex items-center justify-between rounded-lg border px-3 py-2"
 							>
-								<div className="flex items-center gap-2">
-									<Avatar>
-										<AvatarFallback>{initials(member.name)}</AvatarFallback>
-									</Avatar>
-									<div className="flex flex-col">
-										<span className="font-medium">{member.name}</span>
-										<span className="text-xs text-muted-foreground">
-											{member.email}
-										</span>
-									</div>
-								</div>
+								<MemberIdentity name={member.name} email={member.email} />
 								<Button
 									size="sm"
 									disabled={activateMutation.isPending}
@@ -252,35 +226,55 @@ function MembersPage() {
 				</Card>
 			)}
 
-			<Table>
-				<TableHeader>
-					{table.getHeaderGroups().map((headerGroup) => (
-						<TableRow key={headerGroup.id}>
-							{headerGroup.headers.map((header) => (
-								<TableHead key={header.id}>
-									{header.isPlaceholder
-										? null
-										: flexRender(
-												header.column.columnDef.header,
-												header.getContext(),
+			{/* Previously this table had no pending branch at all: it rendered an
+			    empty <TableBody> until data arrived, then popped. */}
+			<QueryState
+				query={membersQuery}
+				isEmpty={(list) => list.length === 0}
+				skeleton={<TableSkeleton rows={5} cols={isAdmin ? 4 : 3} />}
+				empty={
+					<EmptyState
+						icon={UsersIcon}
+						title={m.members_empty_title()}
+						description={m.members_empty_description()}
+					/>
+				}
+			>
+				{() => (
+					<Table>
+						<TableHeader>
+							{table.getHeaderGroups().map((headerGroup) => (
+								<TableRow key={headerGroup.id}>
+									{headerGroup.headers.map((header) => (
+										<TableHead key={header.id}>
+											{header.isPlaceholder
+												? null
+												: flexRender(
+														header.column.columnDef.header,
+														header.getContext(),
+													)}
+										</TableHead>
+									))}
+								</TableRow>
+							))}
+						</TableHeader>
+						<TableBody>
+							{table.getRowModel().rows.map((row) => (
+								<TableRow key={row.id}>
+									{row.getVisibleCells().map((cell) => (
+										<TableCell key={cell.id}>
+											{flexRender(
+												cell.column.columnDef.cell,
+												cell.getContext(),
 											)}
-								</TableHead>
+										</TableCell>
+									))}
+								</TableRow>
 							))}
-						</TableRow>
-					))}
-				</TableHeader>
-				<TableBody>
-					{table.getRowModel().rows.map((row) => (
-						<TableRow key={row.id}>
-							{row.getVisibleCells().map((cell) => (
-								<TableCell key={cell.id}>
-									{flexRender(cell.column.columnDef.cell, cell.getContext())}
-								</TableCell>
-							))}
-						</TableRow>
-					))}
-				</TableBody>
-			</Table>
+						</TableBody>
+					</Table>
+				)}
+			</QueryState>
 		</div>
 	);
 }
