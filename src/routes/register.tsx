@@ -14,6 +14,7 @@ import {
 	FormMessage,
 } from "#/components/ui/form.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { getRegisterErrorMessage } from "#/lib/auth-error-message";
 import { registerAction } from "#/lib/session-actions";
 import { m } from "#/paraglide/messages";
 
@@ -62,7 +63,7 @@ function RegisterPage() {
 	async function onSubmit(values: z.infer<typeof registerFormSchema>) {
 		setSubmitError(null);
 		try {
-			await registerAction({
+			const result = await registerAction({
 				data: {
 					email: values.email,
 					password: values.password,
@@ -71,9 +72,16 @@ function RegisterPage() {
 					phoneNumber: values.phoneNumber || undefined,
 				},
 			});
-			await navigate({ href: "/app/home" });
-		} catch {
-			setSubmitError(m.register_error_generic());
+			if (result.status === "needs-confirmation") {
+				await navigate({
+					to: "/login",
+					search: { notice: "confirm-email", redirect: "/app/home" },
+				});
+			} else {
+				await navigate({ href: "/app/home" });
+			}
+		} catch (error) {
+			setSubmitError(getRegisterErrorMessage(error));
 		}
 	}
 
@@ -172,7 +180,9 @@ function RegisterPage() {
 						)}
 					/>
 					{submitError && (
-						<p className="text-sm text-destructive">{submitError}</p>
+						<p role="alert" className="text-sm text-destructive">
+							{submitError}
+						</p>
 					)}
 					<Button type="submit" disabled={form.formState.isSubmitting}>
 						{m.register_submit_cta()}

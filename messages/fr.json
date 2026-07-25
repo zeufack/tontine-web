@@ -12,6 +12,8 @@
   "login_password_label": "Mot de passe",
   "login_submit_cta": "Se connecter",
   "login_error_invalid_credentials": "E-mail ou mot de passe incorrect.",
+  "login_error_generic": "Une erreur s'est produite. Veuillez réessayer.",
+  "login_notice_confirm_email": "Compte créé — vérifiez vos e-mails pour le confirmer avant de vous connecter.",
   "login_register_cta": "Créer un compte",
 
   "register_title": "Créer un compte",
@@ -23,6 +25,7 @@
   "register_phone_label": "Numéro de téléphone (facultatif)",
   "register_submit_cta": "Créer le compte",
   "register_error_generic": "L'inscription a échoué. Veuillez réessayer.",
+  "register_error_email_taken": "Un compte avec cet e-mail existe déjà.",
 
   "validation_required": "Ce champ est obligatoire.",
   "validation_invalid_email": "Saisissez une adresse e-mail valide.",

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiFetch } from "./api-fetch";
+import { ApiError, apiFetch } from "./api-fetch";
 
 function jsonResponse(status: number, body: unknown): Response {
 	return new Response(JSON.stringify(body), {
@@ -41,6 +41,16 @@ describe("apiFetch", () => {
 		await expect(apiFetch("/users/missing")).rejects.toThrow("User not found");
 	});
 
+	it("throws an ApiError carrying the response status for a JSON error body", async () => {
+		vi.mocked(fetch).mockResolvedValue(
+			jsonResponse(409, { message: "Email already registered" }),
+		);
+
+		await expect(apiFetch("/auth/register")).rejects.toMatchObject(
+			new ApiError("Email already registered", 409),
+		);
+	});
+
 	it("joins an array-of-messages body into one thrown message", async () => {
 		vi.mocked(fetch).mockResolvedValue(
 			jsonResponse(400, {
@@ -60,6 +70,16 @@ describe("apiFetch", () => {
 
 		await expect(apiFetch("/users/u1")).rejects.toThrow(
 			"Request failed with status 500",
+		);
+	});
+
+	it("throws an ApiError carrying the response status when the error body isn't JSON", async () => {
+		vi.mocked(fetch).mockResolvedValue(
+			new Response("<html>Internal Server Error</html>", { status: 500 }),
+		);
+
+		await expect(apiFetch("/users/u1")).rejects.toMatchObject(
+			new ApiError("Request failed with status 500", 500),
 		);
 	});
 

@@ -14,6 +14,7 @@ import {
 	FormMessage,
 } from "#/components/ui/form.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { getLoginErrorMessage } from "#/lib/auth-error-message";
 import { loginAction } from "#/lib/session-actions";
 import { m } from "#/paraglide/messages";
 
@@ -28,15 +29,22 @@ function sanitizeRedirect(value: unknown): string {
 	return value;
 }
 
+function sanitizeNotice(value: unknown): "confirm-email" | undefined {
+	return value === "confirm-email" ? value : undefined;
+}
+
 export const Route = createFileRoute("/login")({
-	validateSearch: (search: Record<string, unknown>) => ({
+	validateSearch: (
+		search: Record<string, unknown>,
+	): { redirect: string; notice?: "confirm-email" } => ({
 		redirect: sanitizeRedirect(search.redirect),
+		notice: sanitizeNotice(search.notice),
 	}),
 	component: LoginPage,
 });
 
 function LoginPage() {
-	const { redirect } = Route.useSearch();
+	const { redirect, notice } = Route.useSearch();
 	const navigate = useNavigate();
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -58,14 +66,22 @@ function LoginPage() {
 		try {
 			await loginAction({ data: values });
 			await navigate({ href: redirect });
-		} catch {
-			setSubmitError(m.login_error_invalid_credentials());
+		} catch (error) {
+			setSubmitError(getLoginErrorMessage(error));
 		}
 	}
 
 	return (
 		<div className="mx-auto flex max-w-sm flex-col gap-6 p-8">
 			<h1 className="text-2xl font-bold">{m.login_title()}</h1>
+			{notice === "confirm-email" && (
+				<p
+					role="status"
+					className="rounded-md border bg-muted p-3 text-sm text-muted-foreground"
+				>
+					{m.login_notice_confirm_email()}
+				</p>
+			)}
 			<Form {...form}>
 				<form
 					onSubmit={form.handleSubmit(onSubmit)}
@@ -102,7 +118,9 @@ function LoginPage() {
 						)}
 					/>
 					{submitError && (
-						<p className="text-sm text-destructive">{submitError}</p>
+						<p role="alert" className="text-sm text-destructive">
+							{submitError}
+						</p>
 					)}
 					<Button type="submit" disabled={form.formState.isSubmitting}>
 						{m.login_submit_cta()}

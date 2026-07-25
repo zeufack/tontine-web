@@ -8,6 +8,27 @@ export function getBackendUrl(): string {
 	return url;
 }
 
+/**
+ * Thrown by `apiFetch` on any non-OK response. Carries the response's HTTP
+ * status so callers can branch on it (e.g. 401 vs 409) instead of parsing
+ * the message string.
+ *
+ * This crosses TanStack Start's server-function RPC boundary, which
+ * serializes thrown errors via `seroval`: own enumerable properties (like
+ * `status`) survive, but the prototype chain does not — on the client the
+ * error deserializes as a plain `Error`. Check for a `status` property
+ * rather than `instanceof ApiError`.
+ */
+export class ApiError extends Error {
+	status: number;
+
+	constructor(message: string, status: number) {
+		super(message);
+		this.name = "ApiError";
+		this.status = status;
+	}
+}
+
 async function parseErrorMessage(response: Response): Promise<string> {
 	try {
 		const body = (await response.json()) as { message?: string | string[] };
@@ -41,7 +62,7 @@ export async function apiFetch<T>(
 		headers,
 	});
 	if (!response.ok) {
-		throw new Error(await parseErrorMessage(response));
+		throw new ApiError(await parseErrorMessage(response), response.status);
 	}
 
 	const text = await response.text();

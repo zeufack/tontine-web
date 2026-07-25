@@ -12,6 +12,8 @@
   "login_password_label": "Password",
   "login_submit_cta": "Log in",
   "login_error_invalid_credentials": "Incorrect email or password.",
+  "login_error_generic": "Something went wrong. Please try again.",
+  "login_notice_confirm_email": "Account created — check your email to confirm it before logging in.",
   "login_register_cta": "Create an account",
 
   "register_title": "Create an account",
@@ -23,6 +25,7 @@
   "register_phone_label": "Phone number (optional)",
   "register_submit_cta": "Create account",
   "register_error_generic": "Registration failed. Please try again.",
+  "register_error_email_taken": "An account with this email already exists.",
 
   "validation_required": "This field is required.",
   "validation_invalid_email": "Enter a valid email address.",
