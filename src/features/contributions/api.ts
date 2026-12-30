@@ -118,7 +118,10 @@ const fetchContributionTargetFromBackend = createServerFn({ method: "GET" })
 		return {
 			turnId: currentTurn.id,
 			participantId: myParticipant.id,
-			contributionAmount: currentTurn.contributionAmount,
+			contributionAmount:
+				currentTurn.participantId === myParticipant.id
+					? currentTurn.contributionAmount
+					: currentTurn.contributionAmount - currentTurn.discountPerMember,
 			alreadySubmitted,
 		};
 	});
