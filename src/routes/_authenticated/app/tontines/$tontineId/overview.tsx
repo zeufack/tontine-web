@@ -9,6 +9,8 @@ import { Button } from "#/components/ui/button.tsx";
 import { ErrorState } from "#/components/ui/error-state.tsx";
 import { StatCard, StatGrid } from "#/components/ui/stat-card.tsx";
 import { activateTontine, tontineQueries } from "#/features/tontines/api";
+import { TONTINE_PERMISSIONS } from "#/features/tontines/permissions";
+import { useTontineRole } from "#/features/tontines/use-tontine-role";
 import { m } from "#/paraglide/messages";
 
 const MINIMUM_PARTICIPANTS_TO_ACTIVATE = 2;
@@ -30,6 +32,8 @@ function OverviewPage() {
 	const { tontineId } = Route.useParams();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
+	const { has } = useTontineRole();
+	const canManageCycles = has(TONTINE_PERMISSIONS.CYCLE_MANAGE);
 
 	useEffect(() => {
 		if (unauthorized) {
@@ -86,7 +90,7 @@ function OverviewPage() {
 				as="h2"
 				title={m.overview_title()}
 				actions={
-					tontine?.status === "draft" ? (
+					tontine?.status === "draft" && canManageCycles ? (
 						<div className="flex flex-col items-end gap-1">
 							<Button
 								size="sm"

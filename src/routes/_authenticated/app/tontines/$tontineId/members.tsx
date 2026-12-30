@@ -40,6 +40,7 @@ import {
 	memberQueries,
 	suspendMember,
 } from "#/features/members/api";
+import { TONTINE_PERMISSIONS } from "#/features/tontines/permissions";
 import { useTontineRole } from "#/features/tontines/use-tontine-role";
 import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
@@ -75,10 +76,9 @@ function SortableHeader({
 
 function MembersPage() {
 	const { tontineId } = Route.useParams();
-	// `member:manage` is only provable today for the tontine creator — see
-	// permissions.ts's documented gap (no endpoint exposes TontineAdministrator
-	// role assignments, zeufack/totine#17).
-	const { isAdmin } = useTontineRole();
+	// Approve/suspend: the backend requires `member:manage`.
+	const { has } = useTontineRole();
+	const canManageMembers = has(TONTINE_PERMISSIONS.MEMBER_MANAGE);
 	const queryClient = useQueryClient();
 	const [sorting, setSorting] = useState<SortingState>([]);
 
@@ -160,7 +160,7 @@ function MembersPage() {
 			},
 		];
 
-		if (isAdmin) {
+		if (canManageMembers) {
 			base.push({
 				id: "actions",
 				header: () => m.members_table_actions(),
@@ -183,7 +183,7 @@ function MembersPage() {
 		}
 
 		return base;
-	}, [isAdmin, suspendMutation]);
+	}, [canManageMembers, suspendMutation]);
 
 	const table = useReactTable({
 		data: members ?? [],
@@ -198,7 +198,7 @@ function MembersPage() {
 		<div className="flex flex-col gap-6">
 			<PageHeader as="h2" title={m.members_title()} />
 
-			{isAdmin && pendingMembers.length > 0 && (
+			{canManageMembers && pendingMembers.length > 0 && (
 				<Card>
 					<CardHeader>
 						<CardTitle>{m.members_pending_section_title()}</CardTitle>
@@ -231,7 +231,7 @@ function MembersPage() {
 			<QueryState
 				query={membersQuery}
 				isEmpty={(list) => list.length === 0}
-				skeleton={<TableSkeleton rows={5} cols={isAdmin ? 4 : 3} />}
+				skeleton={<TableSkeleton rows={5} cols={canManageMembers ? 4 : 3} />}
 				empty={
 					<EmptyState
 						icon={UsersIcon}

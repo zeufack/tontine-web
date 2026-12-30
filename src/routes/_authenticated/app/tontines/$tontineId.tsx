@@ -8,6 +8,10 @@ import { PageHeader } from "#/components/layout/page-header.tsx";
 import { TontineStatusBadge } from "#/components/tontine/status-badges.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { getTontineMembership, tontineQueries } from "#/features/tontines/api";
+import {
+	hasPermission,
+	TONTINE_PERMISSIONS,
+} from "#/features/tontines/permissions";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_authenticated/app/tontines/$tontineId")(
@@ -51,13 +55,17 @@ function TontineShell() {
 			params: { tontineId },
 			label: m.tontine_tab_cycles(),
 		},
-		...(membership.isAdmin
+		...(hasPermission(membership, TONTINE_PERMISSIONS.FUNDS_DISTRIBUTE)
 			? ([
 					{
 						to: "/app/tontines/$tontineId/validation",
 						params: { tontineId },
 						label: m.tontine_tab_validation(),
 					},
+				] satisfies NavTabItem[])
+			: []),
+		...(hasPermission(membership, TONTINE_PERMISSIONS.TONTINE_EDIT)
+			? ([
 					{
 						to: "/app/tontines/$tontineId/settings",
 						params: { tontineId },

@@ -30,18 +30,16 @@ export const participantStatusSchema = z.enum([
 ]);
 export type ParticipantStatus = z.infer<typeof participantStatusSchema>;
 
-// Only what's needed to resolve "is the caller an active participant" —
-// the real Participant is much larger (positionConfiguration, preferences,
-// statistics, ...).
+// Only a summary — the real Participant is much larger (positionConfiguration,
+// preferences, statistics, ...). Used for the participant count.
 const backendParticipantSummarySchema = z.object({
 	status: participantStatusSchema,
 	user: z.object({ id: z.string() }).nullish(),
 });
 
 // A caller-owned/joined tontine, as returned by GET /tontines and
-// GET /tontines/:id. `creator`/`public`/`participants` exist specifically so
-// the frontend can resolve the caller's own role — see
-// features/tontines/permissions.ts.
+// GET /tontines/:id. The caller's own role/permissions come from a separate
+// endpoint (fetchMyTontinePermissions), never from these fields.
 export const backendTontineSchema = z.object({
 	id: z.string(),
 	name: z.string(),
@@ -49,11 +47,40 @@ export const backendTontineSchema = z.object({
 	contributionFrequency: contributionFrequencySchema,
 	configuration: z.record(z.string(), z.unknown()).nullish(),
 	tontineType: z.object({ id: z.string(), name: z.string() }),
-	creator: z.object({ id: z.string() }).nullish(),
-	public: z.boolean(),
 	participants: z.array(backendParticipantSummarySchema),
 });
 export type BackendTontine = z.infer<typeof backendTontineSchema>;
+
+/**
+ * GET /tontines/:id/me/permissions — the caller's own role and effective
+ * permissions in one tontine, resolved by the same backend code that
+ * PermissionsGuard enforces. `role` is null for a non-member viewing a public
+ * tontine. Responds 403 when the caller has no access at all.
+ *
+ * `role` and `permissions` are kept as plain strings here: an unknown value
+ * (e.g. a permission added on the backend later) must not fail the parse,
+ * since this runs in the per-tontine route's `beforeLoad`. Narrowing to the
+ * values this app understands happens in features/tontines/permissions.ts.
+ */
+export const backendTontinePermissionsSchema = z.object({
+	tontineId: z.string(),
+	role: z.string().nullable(),
+	permissions: z.array(z.string()),
+});
+export type BackendTontinePermissions = z.infer<
+	typeof backendTontinePermissionsSchema
+>;
+
+export async function fetchMyTontinePermissions(
+	accessToken: string,
+	tontineId: string,
+): Promise<BackendTontinePermissions> {
+	const raw = await apiFetch(
+		`/tontines/${tontineId}/me/permissions`,
+		accessToken,
+	);
+	return backendTontinePermissionsSchema.parse(raw);
+}
 
 export async function fetchMyTontines(
 	accessToken: string,

@@ -1,93 +1,111 @@
 import { describe, expect, it } from "vitest";
-import { resolveTontinePermissions, TONTINE_PERMISSIONS } from "./permissions";
+import {
+	hasPermission,
+	TONTINE_PERMISSIONS,
+	toTontineMembership,
+} from "./permissions";
 
 const ALL_PERMISSIONS = Object.values(TONTINE_PERMISSIONS);
+const tontineId = "6f1c2a9e-1b7d-4a53-9a1e-2f3b4c5d6e7f";
 
-describe("resolveTontinePermissions", () => {
-	it("grants the full permission set to the creator", () => {
-		const result = resolveTontinePermissions({
-			currentUserId: "user-1",
-			creatorId: "user-1",
-			isActiveParticipant: false,
-			isPublic: false,
-		});
-		expect(result.role).toBe("creator");
-		expect(result.permissions.sort()).toEqual([...ALL_PERMISSIONS].sort());
+// Response bodies recorded from the real backend (seeded roles, real
+// PermissionsGuard/AuthorizationService) for zeufack/totine#17.
+const responses = {
+	creator: {
+		tontineId,
+		role: "creator",
+		permissions: [...ALL_PERMISSIONS].sort(),
+	},
+	treasurer: {
+		tontineId,
+		role: "treasurer",
+		permissions: [
+			"auction:participate",
+			"funds:distribute",
+			"report:view",
+			"tontine:view",
+		],
+	},
+	participant: {
+		tontineId,
+		role: "participant",
+		permissions: ["auction:participate", "tontine:view"],
+	},
+	publicViewer: { tontineId, role: null, permissions: ["tontine:view"] },
+};
+
+describe("toTontineMembership", () => {
+	it("keeps the creator's role and full permission set", () => {
+		const membership = toTontineMembership(responses.creator);
+		expect(membership.role).toBe("creator");
+		expect([...membership.permissions].sort()).toEqual(
+			[...ALL_PERMISSIONS].sort(),
+		);
 	});
 
-	it("grants the participant bundle (view + auction) to an active participant", () => {
-		const result = resolveTontinePermissions({
-			currentUserId: "user-2",
-			creatorId: "user-1",
-			isActiveParticipant: true,
-			isPublic: false,
-		});
-		expect(result.role).toBe("participant");
-		expect(result.permissions.sort()).toEqual(
+	it("resolves an assigned admin-tier role with exactly its bundle", () => {
+		const membership = toTontineMembership(responses.treasurer);
+		expect(membership.role).toBe("treasurer");
+		expect(
+			hasPermission(membership, TONTINE_PERMISSIONS.FUNDS_DISTRIBUTE),
+		).toBe(true);
+		expect(hasPermission(membership, TONTINE_PERMISSIONS.MEMBER_MANAGE)).toBe(
+			false,
+		);
+		expect(hasPermission(membership, TONTINE_PERMISSIONS.CYCLE_MANAGE)).toBe(
+			false,
+		);
+	});
+
+	it.each([
+		"super_admin",
+		"admin",
+		"treasurer",
+		"moderator",
+		"observer",
+	] as const)("recognizes the %s role", (role) => {
+		expect(toTontineMembership({ tontineId, role, permissions: [] }).role).toBe(
+			role,
+		);
+	});
+
+	it("keeps an active participant's view + auction bundle", () => {
+		const membership = toTontineMembership(responses.participant);
+		expect(membership.role).toBe("participant");
+		expect([...membership.permissions].sort()).toEqual(
 			[
-				TONTINE_PERMISSIONS.TONTINE_VIEW,
 				TONTINE_PERMISSIONS.AUCTION_PARTICIPATE,
+				TONTINE_PERMISSIONS.TONTINE_VIEW,
 			].sort(),
 		);
 	});
 
-	it("grants read-only view to a non-member of a public tontine", () => {
-		const result = resolveTontinePermissions({
-			currentUserId: "user-3",
-			creatorId: "user-1",
-			isActiveParticipant: false,
-			isPublic: true,
+	it("maps a null role to a read-only public viewer", () => {
+		const membership = toTontineMembership(responses.publicViewer);
+		expect(membership).toEqual({
+			role: "public-viewer",
+			permissions: [TONTINE_PERMISSIONS.TONTINE_VIEW],
 		});
-		expect(result.role).toBe("public-viewer");
-		expect(result.permissions).toEqual([TONTINE_PERMISSIONS.TONTINE_VIEW]);
 	});
 
-	it("grants nothing to a non-member of a private tontine (no membership)", () => {
-		const result = resolveTontinePermissions({
-			currentUserId: "user-3",
-			creatorId: "user-1",
-			isActiveParticipant: false,
-			isPublic: false,
+	it("drops permissions this app doesn't know instead of failing", () => {
+		const membership = toTontineMembership({
+			tontineId,
+			role: "admin",
+			permissions: ["tontine:view", "tontine:archive"],
 		});
-		expect(result.role).toBe("none");
-		expect(result.permissions).toEqual([]);
+		expect(membership.permissions).toEqual([TONTINE_PERMISSIONS.TONTINE_VIEW]);
 	});
 
-	it("grants nothing when not authenticated, even for a public tontine", () => {
-		const result = resolveTontinePermissions({
-			currentUserId: null,
-			creatorId: "user-1",
-			isActiveParticipant: false,
-			isPublic: true,
+	it("labels an unrecognized role as unknown but keeps its permissions", () => {
+		const membership = toTontineMembership({
+			tontineId,
+			role: "auditor",
+			permissions: ["report:view"],
 		});
-		expect(result.role).toBe("none");
-		expect(result.permissions).toEqual([]);
-	});
-
-	// admin/super_admin/treasurer/moderator/observer: the backend has no
-	// endpoint exposing TontineAdministrator role assignments (zeufack/
-	// totine#17), so a real holder of one of those roles is indistinguishable
-	// from a plain participant (or non-member) here — proving the fail-closed
-	// behavior explicitly, not a stand-in for those bundles being correct.
-	it("cannot distinguish an admin-tier TontineAdministrator from a plain participant (documented gap)", () => {
-		const result = resolveTontinePermissions({
-			currentUserId: "user-4",
-			creatorId: "user-1",
-			isActiveParticipant: true,
-			isPublic: false,
+		expect(membership).toEqual({
+			role: "unknown",
+			permissions: [TONTINE_PERMISSIONS.REPORT_VIEW],
 		});
-		expect(result.role).toBe("participant");
-		expect(result.permissions).not.toContain(TONTINE_PERMISSIONS.MEMBER_MANAGE);
-	});
-
-	it("cannot distinguish an admin-tier TontineAdministrator with no participant row from a non-member (documented gap)", () => {
-		const result = resolveTontinePermissions({
-			currentUserId: "user-4",
-			creatorId: "user-1",
-			isActiveParticipant: false,
-			isPublic: false,
-		});
-		expect(result.role).toBe("none");
-		expect(result.permissions).toEqual([]);
 	});
 });
