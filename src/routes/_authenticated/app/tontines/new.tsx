@@ -47,19 +47,23 @@ export const Route = createFileRoute("/_authenticated/app/tontines/new")({
 const wizardSchema = z.object({
 	name: z.string().min(1, m.validation_required()),
 	currency: z.string().length(3),
-	contributionAmount: z.coerce.number().positive(m.validation_required()),
+	contributionAmount: z.coerce
+		.number<string | number>()
+		.positive(m.validation_required()),
 	frequency: tontineFrequencySchema,
 	durationType: durationTypeSchema,
-	cycleCount: z.coerce.number().int().positive().optional(),
+	cycleCount: z.coerce.number<string | number>().int().positive().optional(),
 	endDate: z.string().optional(),
-	goalAmount: z.coerce.number().positive().optional(),
+	goalAmount: z.coerce.number<string | number>().positive().optional(),
 	payoutStrategy: payoutStrategySchema,
 	invites: z.array(
 		z.object({ email: z.string().email(m.validation_invalid_email()) }),
 	),
 });
 
-type WizardValues = z.infer<typeof wizardSchema>;
+// Number inputs hold text until the schema converts it on submit.
+type WizardInput = z.input<typeof wizardSchema>;
+type WizardValues = z.output<typeof wizardSchema>;
 
 const STEP_FIELDS: Array<Array<keyof WizardValues>> = [
 	[
@@ -82,7 +86,7 @@ function NewTontinePage() {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 
-	const form = useForm<WizardValues>({
+	const form = useForm<WizardInput, unknown, WizardValues>({
 		resolver: zodResolver(wizardSchema),
 		defaultValues: {
 			name: "",
@@ -437,7 +441,7 @@ function NewTontinePage() {
 								<p className="flex items-center gap-2">
 									<span>{form.getValues("name")}</span>
 									<Amount
-										value={form.getValues("contributionAmount")}
+										value={Number(form.getValues("contributionAmount"))}
 										currency={form.getValues("currency")}
 									/>
 								</p>
