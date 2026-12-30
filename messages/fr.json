@@ -29,6 +29,26 @@
   "login_no_account_prompt": "Vous n'avez pas de compte ?",
   "login_register_cta": "Créer un compte",
 
+  "login_forgot_password_link": "Mot de passe oublié ?",
+  "login_notice_password_changed": "Mot de passe modifié. Connectez-vous avec le nouveau.",
+  "auth_error_too_many_attempts": "Trop de tentatives. Attendez une minute, puis réessayez.",
+  "auth_back_to_login_link": "Retour à la connexion",
+
+  "forgot_password_title": "Réinitialiser le mot de passe",
+  "forgot_password_submit_cta": "Envoyer le lien",
+  "forgot_password_sent": "Si un compte utilise {email}, un lien de réinitialisation vient d'être envoyé. Il est valable une heure.",
+
+  "reset_password_title": "Choisir un nouveau mot de passe",
+  "reset_password_label": "Nouveau mot de passe",
+  "reset_password_submit_cta": "Changer le mot de passe",
+  "reset_password_invalid_link": "Ce lien a expiré ou a déjà été utilisé.",
+  "reset_password_new_link_cta": "Demander un nouveau lien",
+
+  "verify_email_title": "Confirmation de l'e-mail",
+  "verify_email_success": "Votre adresse e-mail est confirmée.",
+  "verify_email_invalid_link": "Ce lien a expiré ou n'est pas valide.",
+  "verify_email_continue_cta": "Voir mes tontines",
+
   "register_title": "Créer un compte",
   "register_email_label": "E-mail",
   "register_password_label": "Mot de passe",

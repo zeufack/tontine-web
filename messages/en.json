@@ -29,6 +29,26 @@
   "login_no_account_prompt": "Don't have an account?",
   "login_register_cta": "Create an account",
 
+  "login_forgot_password_link": "Forgot your password?",
+  "login_notice_password_changed": "Password changed. Log in with your new password.",
+  "auth_error_too_many_attempts": "Too many attempts. Wait a minute, then try again.",
+  "auth_back_to_login_link": "Back to log in",
+
+  "forgot_password_title": "Reset your password",
+  "forgot_password_submit_cta": "Send reset link",
+  "forgot_password_sent": "If an account uses {email}, a reset link is on its way. It works for one hour.",
+
+  "reset_password_title": "Choose a new password",
+  "reset_password_label": "New password",
+  "reset_password_submit_cta": "Change password",
+  "reset_password_invalid_link": "This link has expired or has already been used.",
+  "reset_password_new_link_cta": "Request a new link",
+
+  "verify_email_title": "Email confirmation",
+  "verify_email_success": "Your email address is confirmed.",
+  "verify_email_invalid_link": "This link has expired or is not valid.",
+  "verify_email_continue_cta": "Go to my tontines",
+
   "register_title": "Create an account",
   "register_email_label": "Email",
   "register_password_label": "Password",

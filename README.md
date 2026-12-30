@@ -86,40 +86,17 @@ console.log(env.VITE_APP_TITLE);
 
 
 
-## Setting up Better Auth
+## Accounts and sessions
 
-1. Generate and set the `BETTER_AUTH_SECRET` environment variable in your `.env.local`:
-
-   ```bash
-   pnpm dlx @better-auth/cli secret
-   ```
-
-2. Visit the [Better Auth documentation](https://www.better-auth.com) to unlock the full potential of authentication in your app.
-
-### Adding a Database (Optional)
-
-Better Auth can work in stateless mode, but to persist user data, add a database:
-
-```typescript
-// src/lib/auth.ts
-import { betterAuth } from "better-auth";
-import { Pool } from "pg";
-
-export const auth = betterAuth({
-  database: new Pool({
-    connectionString: process.env.DATABASE_URL,
-  }),
-  // ... rest of config
-});
-```
-
-Then run migrations:
+The backend owns accounts, passwords and sessions; this app has no auth database or secret of its own. Set `BACKEND_URL` in `.env.local` to the backend's address:
 
 ```bash
-pnpm dlx @better-auth/cli migrate
+BACKEND_URL=http://localhost:3001
 ```
 
+Login stores the backend's session token in an httpOnly cookie (`src/lib/session-cookie.ts`), and server functions send it with each request (`src/lib/session-actions.ts`).
 
+The backend's emails link to `/verify-email` and `/reset-password` here, so its `WEB_APP_URL` must be this app's address. With `NODE_ENV=development`, the backend also prints those links in its log.
 
 ## Routing
 

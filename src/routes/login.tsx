@@ -31,14 +31,18 @@ function sanitizeRedirect(value: unknown): string {
 	return value;
 }
 
-function sanitizeNotice(value: unknown): "confirm-email" | undefined {
-	return value === "confirm-email" ? value : undefined;
+type LoginNotice = "confirm-email" | "password-changed";
+
+function sanitizeNotice(value: unknown): LoginNotice | undefined {
+	return value === "confirm-email" || value === "password-changed"
+		? value
+		: undefined;
 }
 
 export const Route = createFileRoute("/login")({
 	validateSearch: (
 		search: Record<string, unknown>,
-	): { redirect: string; notice?: "confirm-email" } => ({
+	): { redirect: string; notice?: LoginNotice } => ({
 		redirect: sanitizeRedirect(search.redirect),
 		notice: sanitizeNotice(search.notice),
 	}),
@@ -88,6 +92,12 @@ function LoginPage() {
 				</Alert>
 			)}
 
+			{notice === "password-changed" && (
+				<Alert role="status" variant="success">
+					{m.login_notice_password_changed()}
+				</Alert>
+			)}
+
 			<Form {...form}>
 				<form
 					onSubmit={form.handleSubmit(onSubmit)}
@@ -123,6 +133,12 @@ function LoginPage() {
 							</FormItem>
 						)}
 					/>
+					<Link
+						to="/forgot-password"
+						className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+					>
+						{m.login_forgot_password_link()}
+					</Link>
 					{submitError && (
 						<Alert role="alert" variant="destructive">
 							{submitError}

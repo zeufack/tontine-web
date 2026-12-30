@@ -9,7 +9,6 @@ const SESSION_COOKIE_NAME = "tontine_session";
 
 export interface StoredSession {
 	accessToken: string;
-	refreshToken: string;
 	user: BackendUser;
 }
 
@@ -29,9 +28,8 @@ export function writeSessionCookie(session: StoredSession): void {
 		secure: process.env.NODE_ENV === "production",
 		sameSite: "lax",
 		path: "/",
-		// No refresh endpoint exists on the backend yet (see DESIGN.md §11), so
-		// this is a soft cap unrelated to the access token's real expiry — the
-		// backend will reject an expired token on its own regardless.
+		// Matches the backend's 7-day session. The backend extends sessions in
+		// use, but this cookie is not renewed, so users log in again weekly.
 		maxAge: 60 * 60 * 24 * 7,
 	});
 }
