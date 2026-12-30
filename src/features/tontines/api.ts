@@ -6,6 +6,7 @@ import {
 	type ContributionFrequency,
 	createTontine as createTontineOnBackend,
 	type DurationType,
+	fetchMyTontinePermissions,
 	fetchMyTontines,
 	fetchTontineById,
 	fetchTontineStatistics,
@@ -17,22 +18,14 @@ import {
 } from "#/lib/backend-client/tontines";
 import type { PayoutStrategy } from "#/lib/mock-data/schemas";
 import { readSessionCookie } from "#/lib/session-cookie";
-import {
-	resolveTontinePermissions,
-	type TontinePermission,
-	type TontineRoleLabel,
-} from "./permissions";
+import { type TontineMembership, toTontineMembership } from "./permissions";
 
 export type { TontineStatus, TontineStatistics };
-export type { TontinePermission, TontineRoleLabel } from "./permissions";
-
-export interface TontineMembership {
-	role: TontineRoleLabel;
-	/** True only for `role === "creator"` — the only bundle this app can
-	 * currently prove carries admin-tier permissions (see permissions.ts). */
-	isAdmin: boolean;
-	permissions: TontinePermission[];
-}
+export type {
+	TontineMembership,
+	TontinePermission,
+	TontineRoleLabel,
+} from "./permissions";
 
 export interface Tontine {
 	id: string;
@@ -49,25 +42,10 @@ export interface Tontine {
 	 * free-form JSON. Defaults to XAF (this app's primary market currency)
 	 * when absent, matching the existing convention in contributions.tsx. */
 	currency: string;
-	role: TontineRoleLabel;
-	permissions: TontinePermission[];
 }
 
-function toTontine(
-	backendTontine: BackendTontine,
-	currentUserId: string,
-): Tontine {
+function toTontine(backendTontine: BackendTontine): Tontine {
 	const rawCurrency = backendTontine.configuration?.currency;
-	const isActiveParticipant = backendTontine.participants.some(
-		(participant) =>
-			participant.status === "active" && participant.user?.id === currentUserId,
-	);
-	const resolved = resolveTontinePermissions({
-		currentUserId,
-		creatorId: backendTontine.creator?.id ?? null,
-		isActiveParticipant,
-		isPublic: backendTontine.public,
-	});
 	return {
 		id: backendTontine.id,
 		name: backendTontine.name,
@@ -76,8 +54,6 @@ function toTontine(
 		participantCount: backendTontine.participants.length,
 		payoutStrategy: backendTontine.tontineType.name as PayoutStrategy,
 		currency: typeof rawCurrency === "string" ? rawCurrency : "XAF",
-		role: resolved.role,
-		permissions: resolved.permissions,
 	};
 }
 
@@ -86,7 +62,7 @@ const fetchMyTontinesFromBackend = createServerFn({ method: "GET" }).handler(
 		const session = readSessionCookie();
 		if (!session) throw new Error("Not authenticated");
 		const tontines = await fetchMyTontines(session.accessToken);
-		return tontines.map((tontine) => toTontine(tontine, session.user.id));
+		return tontines.map(toTontine);
 	},
 );
 
@@ -100,7 +76,7 @@ const fetchTontineDetailFromBackend = createServerFn({ method: "GET" })
 		const session = readSessionCookie();
 		if (!session) throw new Error("Not authenticated");
 		const tontine = await fetchTontineById(session.accessToken, tontineId);
-		return toTontine(tontine, session.user.id);
+		return toTontine(tontine);
 	});
 
 export async function getTontineDetail(tontineId: string): Promise<Tontine> {
@@ -130,7 +106,7 @@ const activateTontineOnServer = createServerFn({ method: "POST" })
 			session.accessToken,
 			tontineId,
 		);
-		return toTontine(tontine, session.user.id);
+		return toTontine(tontine);
 	});
 
 export async function activateTontine(tontineId: string): Promise<Tontine> {
@@ -196,7 +172,7 @@ const createTontineOnServer = createServerFn({ method: "POST" })
 				baseContributionAmount: input.contributionAmount,
 			},
 		});
-		return toTontine(tontine, session.user.id);
+		return toTontine(tontine);
 	});
 
 export async function createTontine(
@@ -221,20 +197,29 @@ export async function joinTontine(
 	return joinTontineOnServer({ data: tontineId });
 }
 
+const fetchTontineMembershipFromBackend = createServerFn({ method: "GET" })
+	.validator((tontineId: string) => tontineId)
+	.handler(async ({ data: tontineId }): Promise<TontineMembership> => {
+		const session = readSessionCookie();
+		if (!session) throw new Error("Not authenticated");
+		const response = await fetchMyTontinePermissions(
+			session.accessToken,
+			tontineId,
+		);
+		return toTontineMembership(response);
+	});
+
 /**
- * Real per-tontine membership/permission resolution — replaces the old
- * `getTontineMembershipStub`. See permissions.ts for exactly which roles
- * this can and can't detect today.
+ * The caller's role and effective permissions in one tontine, straight from
+ * the backend (`GET /tontines/:id/me/permissions`): the same resolution its
+ * PermissionsGuard enforces, covering every role including admin-tier ones.
+ * Rejects (403 `ApiError`) when the caller has no access, like
+ * `getTontineDetail`.
  */
 export async function getTontineMembership(
 	tontineId: string,
 ): Promise<TontineMembership> {
-	const tontine = await getTontineDetail(tontineId);
-	return {
-		role: tontine.role,
-		isAdmin: tontine.role === "creator",
-		permissions: tontine.permissions,
-	};
+	return fetchTontineMembershipFromBackend({ data: tontineId });
 }
 
 export const tontineQueries = {

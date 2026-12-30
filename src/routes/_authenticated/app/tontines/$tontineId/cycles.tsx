@@ -51,6 +51,7 @@ import {
 	type Turn,
 } from "#/features/cycles/api";
 import { tontineQueries } from "#/features/tontines/api";
+import { TONTINE_PERMISSIONS } from "#/features/tontines/permissions";
 import { useTontineRole } from "#/features/tontines/use-tontine-role";
 import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
@@ -63,9 +64,9 @@ export const Route = createFileRoute(
 
 function CyclesPage() {
 	const { tontineId } = Route.useParams();
-	// `cycle:manage` is only provable today for the tontine creator — see
-	// permissions.ts's documented gap (zeufack/totine#17).
-	const { isAdmin } = useTontineRole();
+	// Create/start cycles: the backend requires `cycle:manage`.
+	const { has } = useTontineRole();
+	const canManageCycles = has(TONTINE_PERMISSIONS.CYCLE_MANAGE);
 	const queryClient = useQueryClient();
 
 	const { data: tontine } = useQuery(tontineQueries.detail(tontineId));
@@ -132,7 +133,7 @@ function CyclesPage() {
 						</CardTitle>
 						<CardDescription>{m.cycles_pending_description()}</CardDescription>
 					</CardHeader>
-					{isAdmin && (
+					{canManageCycles && (
 						<CardContent>
 							<Button
 								disabled={startMutation.isPending}
@@ -149,7 +150,7 @@ function CyclesPage() {
 					title={m.cycles_no_active_cycle_title()}
 					description={m.cycles_no_active_cycle_description()}
 					action={
-						isAdmin ? (
+						canManageCycles ? (
 							<CreateCycleDialog
 								tontineId={tontineId}
 								onCreated={invalidateCycles}

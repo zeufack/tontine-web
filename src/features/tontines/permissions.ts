@@ -1,8 +1,9 @@
+import type { BackendTontinePermissions } from "#/lib/backend-client/tontines";
+
 /**
  * Mirrors the backend's `Permission` enum (`src/modules/auth/rbac/
- * permission.enum.ts`) and `role-permissions.map.ts` bundle table exactly —
- * both already committed and authoritative, even though the guard/service
- * that resolves them at request time is not (see zeufack/totine#17).
+ * permission.enum.ts`). Gate UI by these, not by role names (DESIGN.md §4):
+ * each check should name the permission the backend enforces for the action.
  */
 export const TONTINE_PERMISSIONS = {
 	TONTINE_VIEW: "tontine:view",
@@ -18,63 +19,63 @@ export const TONTINE_PERMISSIONS = {
 export type TontinePermission =
 	(typeof TONTINE_PERMISSIONS)[keyof typeof TONTINE_PERMISSIONS];
 
-const ALL_PERMISSIONS = Object.values(TONTINE_PERMISSIONS);
-
-// role-permissions.map.ts's `participant` bundle, copied verbatim.
-const PARTICIPANT_PERMISSIONS: TontinePermission[] = [
-	TONTINE_PERMISSIONS.TONTINE_VIEW,
-	TONTINE_PERMISSIONS.AUCTION_PARTICIPATE,
-];
-
-// Not a named backend role — the guard's own fallback for a public tontine
-// viewed by a non-member ("read-only access for non-members").
-const PUBLIC_VIEWER_PERMISSIONS: TontinePermission[] = [
-	TONTINE_PERMISSIONS.TONTINE_VIEW,
-];
+/** Mirrors the backend's per-tontine `Role` enum (`rbac/role.enum.ts`). */
+export const TONTINE_ROLES = [
+	"creator",
+	"super_admin",
+	"admin",
+	"treasurer",
+	"moderator",
+	"observer",
+	"participant",
+] as const;
+export type TontineRole = (typeof TONTINE_ROLES)[number];
 
 /**
- * Only the outcomes this app can actually prove today. Deliberately excludes
- * admin/super_admin/treasurer/moderator/observer — the backend has no
- * endpoint exposing `TontineAdministrator` role assignments (zeufack/
- * totine#17), so a real holder of one of those roles resolves to
- * "participant" or "none" here, not their true bundle. Fails closed, not
- * open: never guess admin-tier access from proxy data.
+ * - A backend role name.
+ * - `"public-viewer"`: no role; read-only access because the tontine is public.
+ * - `"unknown"`: a role this app doesn't know yet. Its permissions still
+ *   apply, since gating never depends on the label.
  */
-export type TontineRoleLabel =
-	| "creator"
-	| "participant"
-	| "public-viewer"
-	| "none";
+export type TontineRoleLabel = TontineRole | "public-viewer" | "unknown";
 
-export interface ResolvedTontinePermissions {
+export interface TontineMembership {
 	role: TontineRoleLabel;
 	permissions: TontinePermission[];
 }
 
-export interface ResolveTontinePermissionsInput {
-	currentUserId: string | null;
-	creatorId: string | null;
-	isActiveParticipant: boolean;
-	isPublic: boolean;
+const KNOWN_PERMISSIONS = new Set<string>(Object.values(TONTINE_PERMISSIONS));
+const KNOWN_ROLES = new Set<string>(TONTINE_ROLES);
+
+/**
+ * Maps `GET /tontines/:id/me/permissions` to the membership the UI gates on.
+ * The backend is the single source of truth: this only narrows strings to the
+ * values this app understands. Unknown permissions are dropped, which can
+ * only hide a control (fail closed); the backend still enforces every action.
+ */
+export function toTontineMembership(
+	response: BackendTontinePermissions,
+): TontineMembership {
+	const permissions = response.permissions.filter(
+		(permission): permission is TontinePermission =>
+			KNOWN_PERMISSIONS.has(permission),
+	);
+
+	let role: TontineRoleLabel;
+	if (response.role === null) {
+		role = "public-viewer";
+	} else if (KNOWN_ROLES.has(response.role)) {
+		role = response.role as TontineRole;
+	} else {
+		role = "unknown";
+	}
+
+	return { role, permissions };
 }
 
-export function resolveTontinePermissions(
-	input: ResolveTontinePermissionsInput,
-): ResolvedTontinePermissions {
-	if (!input.currentUserId) {
-		return { role: "none", permissions: [] };
-	}
-	if (input.creatorId !== null && input.currentUserId === input.creatorId) {
-		return { role: "creator", permissions: [...ALL_PERMISSIONS] };
-	}
-	if (input.isActiveParticipant) {
-		return { role: "participant", permissions: [...PARTICIPANT_PERMISSIONS] };
-	}
-	if (input.isPublic) {
-		return {
-			role: "public-viewer",
-			permissions: [...PUBLIC_VIEWER_PERMISSIONS],
-		};
-	}
-	return { role: "none", permissions: [] };
+export function hasPermission(
+	membership: TontineMembership,
+	permission: TontinePermission,
+): boolean {
+	return membership.permissions.includes(permission);
 }
