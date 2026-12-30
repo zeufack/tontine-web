@@ -63,10 +63,12 @@ export const Route = createFileRoute(
 
 const recordFormSchema = z.object({
 	method: contributionMethodSchema,
-	amount: z.coerce.number().positive(m.validation_required()),
+	amount: z.coerce.number<string | number>().positive(m.validation_required()),
 	notes: z.string().optional(),
 });
-type RecordFormValues = z.infer<typeof recordFormSchema>;
+// The amount input holds text until the schema converts it on submit.
+type RecordFormInput = z.input<typeof recordFormSchema>;
+type RecordFormValues = z.output<typeof recordFormSchema>;
 
 function ContributionsPage() {
 	const { tontineId } = Route.useParams();
@@ -81,7 +83,7 @@ function ContributionsPage() {
 		contributionQueries.mine(tontineId),
 	);
 
-	const form = useForm<RecordFormValues>({
+	const form = useForm<RecordFormInput, unknown, RecordFormValues>({
 		resolver: zodResolver(recordFormSchema),
 		values: target
 			? { method: "mobile_money", amount: target.contributionAmount, notes: "" }
