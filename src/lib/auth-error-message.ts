@@ -1,10 +1,8 @@
 import { m } from "#/paraglide/messages";
 
 /**
- * Errors thrown by `apiFetch` cross a server-function RPC boundary before
- * reaching these pages, which strips the `ApiError` prototype (see
- * `backend-client/api-fetch.ts`) — so `status` is read structurally rather
- * than via `instanceof ApiError`.
+ * Reads `status` structurally because not every failure is an `ApiError`: a
+ * dropped connection, for example, has no status.
  */
 function getStatus(error: unknown): number | undefined {
 	if (
@@ -18,22 +16,65 @@ function getStatus(error: unknown): number | undefined {
 	return undefined;
 }
 
+const BAD_REQUEST = 400;
 const UNAUTHORIZED = 401;
 const CONFLICT = 409;
+const TOO_MANY_REQUESTS = 429;
 
-/**
- * Deliberately does not distinguish a genuine wrong-password rejection from
- * the auth provider's own rate-limiting response — both surface as 401.
- * Known limitation, not solved here.
- */
+function getErrorMessage(
+	error: unknown,
+	expectedStatus: number,
+	expectedMessage: () => string,
+	genericMessage: () => string,
+): string {
+	const status = getStatus(error);
+	if (status === expectedStatus) return expectedMessage();
+	if (status === TOO_MANY_REQUESTS) return m.auth_error_too_many_attempts();
+	return genericMessage();
+}
+
 export function getLoginErrorMessage(error: unknown): string {
-	return getStatus(error) === UNAUTHORIZED
-		? m.login_error_invalid_credentials()
-		: m.login_error_generic();
+	return getErrorMessage(
+		error,
+		UNAUTHORIZED,
+		m.login_error_invalid_credentials,
+		m.login_error_generic,
+	);
 }
 
 export function getRegisterErrorMessage(error: unknown): string {
-	return getStatus(error) === CONFLICT
-		? m.register_error_email_taken()
-		: m.register_error_generic();
+	return getErrorMessage(
+		error,
+		CONFLICT,
+		m.register_error_email_taken,
+		m.register_error_generic,
+	);
+}
+
+export function getForgotPasswordErrorMessage(error: unknown): string {
+	return getErrorMessage(
+		error,
+		BAD_REQUEST,
+		m.validation_invalid_email,
+		m.login_error_generic,
+	);
+}
+
+/** The form checks the password first, so a 400 means the link is no good. */
+export function getResetPasswordErrorMessage(error: unknown): string {
+	return getErrorMessage(
+		error,
+		BAD_REQUEST,
+		m.reset_password_invalid_link,
+		m.login_error_generic,
+	);
+}
+
+export function getVerifyEmailErrorMessage(error: unknown): string {
+	return getErrorMessage(
+		error,
+		BAD_REQUEST,
+		m.verify_email_invalid_link,
+		m.login_error_generic,
+	);
 }

@@ -12,6 +12,12 @@ describe("getLoginErrorMessage", () => {
 		);
 	});
 
+	it("tells a rate-limited user to wait", () => {
+		expect(getLoginErrorMessage({ status: 429 })).toBe(
+			m.auth_error_too_many_attempts(),
+		);
+	});
+
 	it("maps an arbitrary server-error status to the generic message", () => {
 		expect(getLoginErrorMessage({ status: 500 })).toBe(m.login_error_generic());
 	});

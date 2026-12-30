@@ -13,11 +13,8 @@ export function getBackendUrl(): string {
  * status so callers can branch on it (e.g. 401 vs 409) instead of parsing
  * the message string.
  *
- * This crosses TanStack Start's server-function RPC boundary, which
- * serializes thrown errors via `seroval`: own enumerable properties (like
- * `status`) survive, but the prototype chain does not — on the client the
- * error deserializes as a plain `Error`. Check for a `status` property
- * rather than `instanceof ApiError`.
+ * `src/start.ts` registers this class so `status` survives the trip from a
+ * server function to the browser.
  */
 export class ApiError extends Error {
 	status: number;

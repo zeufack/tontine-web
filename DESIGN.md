@@ -8,7 +8,7 @@
 
 ## 1. Goals & Constraints
 
-- **Backend is real and already built.** NestJS + Supabase (Postgres + Supabase Auth), with a documented OpenAPI spec at `tontine_backend/tontine/openapi.json`. The frontend's job is to expose and orchestrate what exists, not reimplement business logic — see PRD §1, Appendix B for the verified API surface.
+- **Backend is real and already built.** NestJS + Postgres, with a documented OpenAPI spec at `tontine_backend/tontine/openapi.json`. The frontend's job is to expose and orchestrate what exists, not reimplement business logic — see PRD §1, Appendix B for the verified API surface.
 - **Market:** Francophone Africa. UI copy is **French-first**, English as a full secondary locale. *(Already correctly implemented — see §7.)*
 - **Currency:** configurable per tontine, arbitrary numeric amounts — a frontend `Intl.NumberFormat` concern, unchanged from v0.1.
 - **Contributions are manual, not auto-charged.** No payment gateway today (PRD §7.3 — Phase 3 decision). Mobile money (MTN/Orange, per PRD §1) is the *primary* contribution method by product intent, but the backend's `ContributionMethod` enum only has a generic `mobile_money` value (plus `cash`, `bank_transfer`, `credit_card`, `digital_wallet`, `other`) — provider-specific detail (which network) has no dedicated field and would need to go in the free-form `paymentDetails` JSON (`paymentGateway`, `transactionId`, etc.) if the backend doesn't add one. Flagged in §11.
@@ -29,7 +29,7 @@
 | Client state | Zustand — **not yet needed** | No cross-page UI state exists yet beyond what a form instance or a query provides. |
 | Forms | React Hook Form + Zod | **Implemented.** |
 | i18n | **Paraglide JS** | **Implemented** — fr base locale + en, URL-prefixed via the router's `rewrite` option (see §13). No changes needed here; this part of v0.1 held up. |
-| Auth | **Better Auth, as a thin wrapper over the real backend's Supabase-issued JWT** — decision confirmed with the user | The backend's actual auth is `POST /auth/login` / `POST /auth/register` (Supabase Auth under the hood), returning `{ accessToken, refreshToken, user }` — **not** anything Better Auth manages natively. Rather than have Better Auth own credential verification against its own (nonexistent) database, Better Auth's client-side session surface (`authClient.useSession()`, the `getCurrentSession`/`createServerFn` guard pattern already built) is kept as the shape the rest of the app codes against, but the actual login/register handlers call the backend directly and the resulting JWT pair becomes the thing that gets persisted as the "session." This requires real plumbing to bridge two different session models — tracked as its own implementation slice, not a simple DB-adapter config change (v0.1's framing of this as just "add a Kysely/SQLite adapter" was wrong). **No `/auth/refresh` or `/auth/logout` endpoint exists on the backend yet** — token refresh/logout handling is blocked on that being added, or must be done by calling Supabase directly, TBD. |
+| Auth | **The backend owns it** (Better Auth inside NestJS) | This app has no auth library or database. `POST /auth/login` returns `{ accessToken, user }`, kept in an httpOnly cookie. Sessions last 7 days, with no refresh token. Logout, password reset and email confirmation are backend routes called from `src/lib/session-actions.ts`. |
 
 ---
 
@@ -189,7 +189,7 @@ Domain components in `src/components/tontine/`: `ContributionMethodPicker`, `Str
 **This section changes substantially from v0.1.** A real, documented API exists — `tontine_backend/tontine/openapi.json` — this should become the frontend's contract, not a hand-maintained guess.
 
 - **Generate or hand-write a typed client from `openapi.json`**, rather than continuing to hand-guess domain shapes. The mock data layer built in `src/lib/mock-data/` (Zod schemas + in-memory store + `queryOptions` factories) was built *before* this backend was known about and its guessed shapes diverge from the real ones in several places — payout strategy isn't a field on `Tontine` (it's a `TontineType` relation carrying opaque JSON config, and only `rotating` is actually wired end-to-end in the live backend today — see §11), contribution methods differ (`mobile_money` generic, not MTN/Orange-specific), membership is split across `Participant` + `TontineAdministrator` rather than one flat `role` field, and `Cycle` doesn't carry `potTotal`/`strategyState` the way the mock assumed. **The mock layer's `queryOptions`-factory pattern and query-key namespacing convention were a good decision and should be kept** — only the underlying fetch-function bodies and Zod schemas need to be swapped to match the real API, per the "swap the body, not the call sites" design already in place.
-- **Auth header:** every authenticated request needs `Authorization: Bearer <accessToken>` (the Supabase-issued token from `/auth/login`/`/auth/register` — see §2). No global API-client wiring for this exists yet.
+- **Auth header:** every authenticated request needs `Authorization: Bearer <accessToken>` (the session token from `/auth/login` — see §2). `apiFetch` (`src/lib/backend-client/api-fetch.ts`) adds it.
 - **CORS blocker (§1):** none of this is callable from the browser until the backend adds CORS config. Flagged to the backend team, not something to work around on the frontend side.
 - **Query key namespacing:** keep close to the real resource hierarchy — e.g. `['tontines', 'mine']` (`GET /tontines`), `['tontines', 'public']` (`GET /tontines/public`), `['tontine', id]`, `['tontine', id, 'participants']`, `['tontine', id, 'statistics']`, `['tontine', id, 'cycles']`, `['cycle', id]`, `['cycle', id, 'turns']`, `['contributions', { tontineId }]`, `['contributions', 'pending', { tontineId }]`, `['auction', turnId]`, `['dashboard', 'stats']`, `['dashboard', 'tontine', id]`, `['user', id]`. Full endpoint list: PRD Appendix B.
 - **Realtime:** the backend's `RealtimeModule` WebSocket gateway is real (Socket.IO) — use it for live auction/dashboard updates per PRD §6, with polling fallback for the connectivity constraint in §1. Confirm the gateway's event contract with backend engineering before building (PRD's own caveat, Appendix B footer).
@@ -213,16 +213,16 @@ Unchanged principle from v0.1: "J'ai payé" / "I've paid" framing, never "Pay no
 
 **Answered by the backend/PRD discovery (no longer open):**
 - ~~Exact role model~~ → 7 roles / 9 permissions, per-tontine (PRD Appendix A).
-- ~~Phone vs. email identifier~~ → email, via Supabase Auth.
+- ~~Phone vs. email identifier~~ → email.
 - ~~Is there an OpenAPI spec?~~ → Yes: `tontine_backend/tontine/openapi.json`.
 - ~~Real-time bidding requirement~~ → Auctions are live and already implemented on the backend (WebSocket `RealtimeModule` + `/turns/:id/auction`), Phase 2 priority per PRD, not an open design question anymore.
-- ~~BO staff auth model~~ → Same Supabase-backed session as the Web Client, with a staff-status self-check (`GET /auth/me/platform-staff`) plus server-side `PlatformPermissionsGuard` on `/admin/*` endpoints — not a separate auth system. See §3.1.
+- ~~BO staff auth model~~ → Same session as the Web Client, with a staff-status self-check (`GET /auth/me/platform-staff`) plus server-side `PlatformPermissionsGuard` on `/admin/*` endpoints — not a separate auth system. See §3.1.
 
 **Still genuinely open (new, from backend/PRD investigation):**
 1. **Payout-strategy execution gap:** the backend's lottery/bidding *strategy* subsystem (`src/strategies/`) is implemented and unit-tested but **has zero call sites from the live cycle/tontine services** — "the real, currently-executing tontine logic is entirely rotating" per the backend's own architecture doc. Auctions (turn-level bidding) work live, but that's a separate feature from "bidding as the tontine's payout strategy." Confirm with backend: when (if) will lottery/bidding-as-payout-strategy actually be wired up? Until then, the frontend should treat non-rotating tontine types as effectively unsupported end-to-end, whatever the wizard/UI lets a user pick.
 2. ~~**Caller's effective permission set**~~ → Resolved: `GET /tontines/:id/me/permissions` (zeufack/totine#17); see §4.
-3. **Token refresh/logout:** `AuthService` has the methods, but **no controller route exists** for either. Blocks real session longevity — confirm with backend when these will be exposed.
-4. **`User` schema appears to leak `password`** in the OpenAPI-documented response shape for `POST /auth/register` and `GET /users/:id` — worth confirming this isn't also true at runtime (likely a `class-transformer`/`@Exclude()` gap), and flagging to backend regardless.
+3. ~~**Token refresh/logout**~~ → Resolved: `POST /auth/logout` ends the session. There is no refresh token; the backend extends sessions in use. The cookie is not renewed, so users log in again after 7 days.
+4. ~~**`User` schema appears to leak `password`**~~ → Resolved: the column no longer exists.
 5. **Receipt/proof-of-payment upload** — a `paymentDetails.receiptUrl` field exists on `Contribution` but no upload endpoint was observed. Still open.
 6. **CORS** — see §1, needs a backend fix before any real integration testing is possible.
 7. **`ContributionFrequency` enum casing inconsistency** inside the backend itself: the create-DTO's enum (`DAILY|WEEKLY|MONTHLY`, uppercase, 3 values) differs from the entity/response enum (`daily|weekly|biweekly|monthly|quarterly|yearly|custom`, lowercase, 7 values) used everywhere else including `openapi.json`. A real trap for the frontend — sending `"DAILY"` on create but receiving `"daily"` back. Flag to backend, defensively normalize on the frontend in the meantime.
@@ -242,8 +242,8 @@ Unchanged from v0.1 — design tokens shareable via a plain tokens file, API cli
 ### 13.1 Route tree — pending the §3 reconciliation
 The pathless-layout-guard pattern (`_authenticated` → `_userApp`/`_platformStaff` siblings, nested `_admin` guards) is sound as a *mechanism* and doesn't need to change structurally — what needs to change is: (a) adding the `/app` prefix throughout the user-facing subtree per §3's reconciliation table, (b) removing the separate `/validation` route + its `_admin` guard in favor of inline permission-gated content within `/contributions`, and (c) re-scoping `_platformStaff`/`/admin/*` down to only the PRD-§8.1 "buildable today" BO subset.
 
-### 13.2 Session guard — now bridges to the real backend
-`getCurrentSession` (`src/lib/get-session.ts`) currently wraps Better Auth's own `auth.api.getSession`. Per §2's auth decision, this needs to become a bridge: the session Better Auth persists needs to actually contain (or be backed by) the Supabase-issued `accessToken`/`refreshToken` obtained from the real backend's `/auth/login`, not credentials verified against a Better Auth-owned database. Exact mechanism (custom Better Auth session strategy vs. a thin custom cookie layer alongside Better Auth's client-side hooks) is implementation detail to work out as its own slice — not decided in this document beyond the directional call in §2.
+### 13.2 Session guard
+`getCurrentSession` (`src/lib/get-session.ts`) reads the session cookie described in §2, and `_authenticated` redirects to `/login` when there is none. The guard does not ask the backend whether the token is still valid; the backend rejects an expired one on the first request.
 
 ### 13.3 RBAC guards + the redirect-with-toast pattern
 Still the right pattern for **binary access questions** (logged in or not; platform staff or not, for the BO subset that remains). **Not** the right pattern for per-tontine permission gating within a single tontine's tabs anymore — see §4's inline-gating correction.

@@ -9,7 +9,6 @@ export interface BackendUser {
 
 export interface BackendLoginResult {
 	accessToken: string;
-	refreshToken: string;
 	user: BackendUser;
 }
 
@@ -25,7 +24,7 @@ export async function backendLogin(input: {
 
 /**
  * The backend's `POST /auth/register` returns the created `User` entity, not
- * a session — there is no accessToken/refreshToken in this response. Callers
+ * a session — there is no accessToken in this response. Callers
  * that want a working session must follow up with `backendLogin` using the
  * same credentials (see `registerAction` in `session-actions.ts`).
  */
@@ -39,6 +38,36 @@ export async function backendRegister(input: {
 	return apiFetch("/auth/register", undefined, {
 		method: "POST",
 		body: JSON.stringify(input),
+	});
+}
+
+/** Ends the session on the backend, so its token stops working everywhere. */
+export async function backendLogout(accessToken: string): Promise<void> {
+	await apiFetch("/auth/logout", accessToken, { method: "POST" });
+}
+
+/** Succeeds whether or not the email is registered. */
+export async function backendForgotPassword(email: string): Promise<void> {
+	await apiFetch("/auth/forgot-password", undefined, {
+		method: "POST",
+		body: JSON.stringify({ email }),
+	});
+}
+
+export async function backendResetPassword(input: {
+	token: string;
+	password: string;
+}): Promise<void> {
+	await apiFetch("/auth/reset-password", undefined, {
+		method: "POST",
+		body: JSON.stringify(input),
+	});
+}
+
+export async function backendVerifyEmail(token: string): Promise<void> {
+	await apiFetch("/auth/verify-email", undefined, {
+		method: "POST",
+		body: JSON.stringify({ token }),
 	});
 }
 

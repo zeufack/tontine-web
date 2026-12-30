@@ -1,8 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { BackendUser } from "#/lib/backend-client";
-import { backendLogin, backendRegister } from "#/lib/backend-client";
-import { clearSessionCookie, writeSessionCookie } from "#/lib/session-cookie";
+import {
+	backendForgotPassword,
+	backendLogin,
+	backendLogout,
+	backendRegister,
+	backendResetPassword,
+	backendVerifyEmail,
+} from "#/lib/backend-client";
+import {
+	clearSessionCookie,
+	readSessionCookie,
+	writeSessionCookie,
+} from "#/lib/session-cookie";
 
 export type RegisterResult =
 	| { status: "logged-in"; user: BackendUser }
@@ -56,8 +67,33 @@ export const registerAction = createServerFn({ method: "POST" })
 
 export const logoutAction = createServerFn({ method: "POST" }).handler(
 	async () => {
+		const session = readSessionCookie();
 		clearSessionCookie();
-		// TODO(api): call a real POST /auth/logout once the backend exposes one
-		// (see DESIGN.md §11) — today this only clears the local cookie.
+		if (!session) return;
+		try {
+			await backendLogout(session.accessToken);
+		} catch (error) {
+			// The user is signed out here either way (the session may simply have
+			// expired already), so this shouldn't surface as a failed logout.
+			console.warn("Backend logout failed", error);
+		}
 	},
 );
+
+export const forgotPasswordAction = createServerFn({ method: "POST" })
+	.validator(z.object({ email: z.string().email() }))
+	.handler(({ data }) => backendForgotPassword(data.email));
+
+export const resetPasswordAction = createServerFn({ method: "POST" })
+	.validator(
+		z.object({ token: z.string().min(1), password: z.string().min(12) }),
+	)
+	.handler(async ({ data }) => {
+		await backendResetPassword(data);
+		// The backend just ended every session, including this browser's.
+		clearSessionCookie();
+	});
+
+export const verifyEmailAction = createServerFn({ method: "POST" })
+	.validator(z.object({ token: z.string().min(1) }))
+	.handler(({ data }) => backendVerifyEmail(data.token));
