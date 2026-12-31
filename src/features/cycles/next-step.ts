@@ -16,3 +16,11 @@ export function nextStep(turns: Turn[]): NextStep | null {
 	if (turn.status === "scheduled") return { type: "start-turn", turn };
 	return null; // waiting for an auction, or cancelled
 }
+
+/** The turn in progress or, between two turns, the one coming up. */
+export function currentTurn(turns: Turn[]): Turn | undefined {
+	return turns.find(
+		({ status }) =>
+			status !== "completed" && status !== "skipped" && status !== "cancelled",
+	);
+}

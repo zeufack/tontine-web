@@ -26,16 +26,22 @@ export function InviteLinkField({ tontineId }: { tontineId: string }) {
 	}
 
 	return (
-		<div className="flex max-w-xl flex-col gap-2">
+		<div className="flex w-full flex-col gap-2">
 			<Label htmlFor={id}>{m.invite_link_label()}</Label>
 			<div className="flex gap-2">
 				<Input
 					id={id}
 					readOnly
+					className="text-foreground"
 					value={link}
 					onFocus={(event) => event.target.select()}
 				/>
-				<Button type="button" variant="outline" onClick={copy}>
+				<Button
+					type="button"
+					variant="outline"
+					className="text-foreground"
+					onClick={copy}
+				>
 					{m.invite_link_copy_cta()}
 				</Button>
 			</div>

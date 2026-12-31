@@ -50,12 +50,10 @@ function useTontineAction<Input = void>(
 			await refresh();
 			onDone?.();
 		},
-		onError: (error) => {
+		onError: () => {
 			// Most often someone else just did it, so show the current state.
 			void refresh();
-			toast.error(
-				error instanceof Error ? error.message : m.cycles_action_error(),
-			);
+			toast.error(m.cycles_action_error());
 		},
 	});
 }
@@ -86,7 +84,6 @@ export function NextStepButton({
 	if (step.type === "start-turn") {
 		return (
 			<Button
-				size="sm"
 				disabled={start.isPending}
 				onClick={() => start.mutate(step.turn.id)}
 			>
@@ -95,11 +92,7 @@ export function NextStepButton({
 		);
 	}
 	return (
-		<Button
-			size="sm"
-			disabled={finish.isPending}
-			onClick={() => finish.mutate(cycle.id)}
-		>
+		<Button disabled={finish.isPending} onClick={() => finish.mutate(cycle.id)}>
 			{m.cycles_complete_cta()}
 		</Button>
 	);
@@ -129,9 +122,7 @@ function CompleteTurnDialog({
 			}}
 		>
 			<DialogTrigger asChild>
-				<Button size="sm">
-					{m.turn_complete_cta({ number: turn.turnNumber })}
-				</Button>
+				<Button>{m.turn_complete_cta({ number: turn.turnNumber })}</Button>
 			</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>
@@ -187,19 +178,33 @@ function CompleteTurnDialog({
 }
 
 /** Payouts to hand over and debts to collect, in every cycle. */
-export function OutstandingMoney({ tontineId, currency }: TontineMoney) {
+export function OutstandingMoney({
+	tontineId,
+	currency,
+	currentCycleNumber,
+}: TontineMoney & {
+	/** Given where "My turn" already shows a member their pot in this cycle. */
+	currentCycleNumber?: number;
+}) {
 	const { has } = useTontineRole();
 	const canPayOut = has(TONTINE_PERMISSIONS.FUNDS_DISTRIBUTE);
 	const { data } = useQuery(cycleQueries.outstanding(tontineId));
 	const payOut = useTontineAction(tontineId, recordPayout);
 
-	const payouts = data?.payouts ?? [];
-	const debts = data?.payments.filter((payment) => payment.overdue) ?? [];
+	// Members only get their own items, and "To pay" already lists their debts.
+	const payouts = (data?.payouts ?? []).filter(
+		({ cycleNumber }) => canPayOut || cycleNumber !== currentCycleNumber,
+	);
+	const debts = canPayOut
+		? (data?.payments.filter((payment) => payment.overdue) ?? [])
+		: [];
+
+	if (payouts.length === 0 && debts.length === 0) return null;
 
 	return (
-		<>
+		<div className="grid items-start gap-4 lg:grid-cols-2 [&>:only-child]:col-span-full">
 			{payouts.length > 0 && (
-				<Section title={m.payouts_title()}>
+				<Section title={canPayOut ? m.payouts_title() : m.payouts_mine_title()}>
 					<MoneyList>
 						{payouts.map((payout) => (
 							<MoneyListItem
@@ -251,6 +256,6 @@ export function OutstandingMoney({ tontineId, currency }: TontineMoney) {
 					</MoneyList>
 				</Section>
 			)}
-		</>
+		</div>
 	);
 }

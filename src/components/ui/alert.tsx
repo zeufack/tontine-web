@@ -14,7 +14,7 @@ const alertVariants = cva(
 	{
 		variants: {
 			variant: {
-				info: "border-primary/20 bg-primary/5 [&>svg]:text-primary",
+				info: "border-border bg-secondary [&>svg]:text-brand",
 				success: "border-success/20 bg-success/10 [&>svg]:text-success",
 				warning: "border-warning/20 bg-warning/10 [&>svg]:text-warning",
 				destructive:

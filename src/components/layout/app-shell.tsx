@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useParams } from "@tanstack/react-router";
 import { ArrowLeftIcon, ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -9,8 +9,6 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
@@ -20,12 +18,10 @@ import { cn } from "#/lib/utils.ts";
 import { m } from "#/paraglide/messages";
 
 const SIDEBAR_LINK_BASE =
-	"flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground";
-const SIDEBAR_LINK_ACTIVE = "bg-primary/10 text-primary hover:bg-primary/10";
+	"flex items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:border-border data-[status=active]:bg-card data-[status=active]:text-foreground data-[status=active]:shadow-soft";
 
 const BOTTOM_LINK_BASE =
-	"flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors";
-const BOTTOM_LINK_ACTIVE = "text-primary";
+	"flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors data-[status=active]:text-foreground";
 
 /**
  * The authenticated chrome: a sticky sidebar rail from `lg` up, a slim top bar
@@ -60,12 +56,11 @@ export function AppShell({
 				{m.skip_to_content()}
 			</a>
 
-			{/* Desktop rail. `border-r` rather than a shadow — only things floating
-			    over the page get elevation. */}
-			<aside className="hidden border-r bg-card lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col">
+			{/* The rail shares the page background; only the active item is raised. */}
+			<aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col">
 				<Link
 					to={homeTo}
-					className="flex items-center border-b px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					className="flex items-center px-5 pt-6 pb-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					<TontineWordmark />
 				</Link>
@@ -77,12 +72,7 @@ export function AppShell({
 					className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3"
 				>
 					{navItems.map(({ to, label, icon: Icon }) => (
-						<Link
-							key={to}
-							to={to}
-							className={SIDEBAR_LINK_BASE}
-							activeProps={{ className: SIDEBAR_LINK_ACTIVE }}
-						>
+						<Link key={to} to={to} className={SIDEBAR_LINK_BASE}>
 							<Icon className="size-4 shrink-0" />
 							<span className="truncate">{label()}</span>
 						</Link>
@@ -91,11 +81,7 @@ export function AppShell({
 					{isStaff ? (
 						<>
 							<Separator className="my-2" />
-							<Link
-								to="/admin"
-								className={SIDEBAR_LINK_BASE}
-								activeProps={{ className: SIDEBAR_LINK_ACTIVE }}
-							>
+							<Link to="/admin" className={SIDEBAR_LINK_BASE}>
 								<span className="truncate">{m.nav_backoffice_link()}</span>
 							</Link>
 						</>
@@ -109,13 +95,13 @@ export function AppShell({
 					) : null}
 				</nav>
 
-				<div className="border-t px-3 py-3">
+				<div className="border-t px-3 py-4">
 					<SessionHeader variant="sidebar" />
 				</div>
 			</aside>
 
 			{/* Mobile top bar: brand + account only. Navigation lives at the bottom. */}
-			<header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b bg-background px-4 lg:hidden">
+			<header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b bg-card px-4 lg:hidden">
 				<Link
 					to={homeTo}
 					className="outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -137,19 +123,15 @@ export function AppShell({
 			    resolve to anything — see __root.tsx. */}
 			<nav
 				aria-label={m.nav_primary_label()}
-				className="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] shadow-soft-lg lg:hidden"
+				className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] shadow-soft-lg lg:hidden"
 			>
-				<ul className="grid grid-cols-3">
-					{navItems.map(({ to, label, shortLabel, icon: Icon }) => (
+				<ul className="grid auto-cols-fr grid-flow-col">
+					{navItems.map(({ to, label, icon: Icon }) => (
 						<li key={to} className="min-w-0">
-							<Link
-								to={to}
-								className={BOTTOM_LINK_BASE}
-								activeProps={{ className: BOTTOM_LINK_ACTIVE }}
-							>
+							<Link to={to} className={BOTTOM_LINK_BASE}>
 								<Icon className="size-5 shrink-0" />
 								<span className="w-full truncate px-1 text-center">
-									{(shortLabel ?? label)()}
+									{label()}
 								</span>
 							</Link>
 						</li>
@@ -167,18 +149,21 @@ export function AppShell({
 function TontineSwitcher() {
 	const { data: tontines } = useQuery(tontineQueries.mine());
 
+	const { tontineId } = useParams({ strict: false });
+
 	if (!tontines || tontines.length === 0) return null;
+	const current = tontines.find((tontine) => tontine.id === tontineId);
 
 	return (
 		<div className="px-3 pt-3">
 			<DropdownMenu>
-				<DropdownMenuTrigger className="flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors hover:bg-accent">
-					<span className="truncate">{m.tontine_switcher_label()}</span>
+				<DropdownMenuTrigger className="flex w-full items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2.5 text-sm font-semibold shadow-soft transition-colors hover:border-brand">
+					<span className="truncate">
+						{current?.name ?? m.tontine_switcher_label()}
+					</span>
 					<ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="start" className="w-56">
-					<DropdownMenuLabel>{m.tontine_switcher_label()}</DropdownMenuLabel>
-					<DropdownMenuSeparator />
 					{tontines.map((tontine) => (
 						<DropdownMenuItem key={tontine.id} asChild>
 							<Link

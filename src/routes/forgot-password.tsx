@@ -52,7 +52,7 @@ function ForgotPasswordPage() {
 
 	return (
 		<AuthLayout>
-			<h1 className="text-2xl font-semibold tracking-tight">
+			<h1 className="text-2xl font-semibold tracking-tight text-balance">
 				{m.forgot_password_title()}
 			</h1>
 
@@ -99,7 +99,7 @@ function ForgotPasswordPage() {
 			<Link
 				to="/login"
 				search={{ redirect: "/app/home" }}
-				className="text-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+				className="text-center text-sm font-medium text-brand underline underline-offset-4"
 			>
 				{m.auth_back_to_login_link()}
 			</Link>

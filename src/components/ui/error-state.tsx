@@ -28,7 +28,7 @@ function ErrorState({
 		<div
 			role="alert"
 			className={cn(
-				"flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center",
+				"flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-10 text-center",
 				className,
 			)}
 		>
@@ -53,7 +53,7 @@ function ErrorState({
 function RouteErrorState({ reset }: { reset?: () => void }) {
 	return (
 		<div className="flex min-h-svh items-center justify-center p-6">
-			<ErrorState onRetry={reset} className="max-w-md border-solid" />
+			<ErrorState onRetry={reset} className="w-full max-w-md shadow-soft" />
 		</div>
 	);
 }
@@ -61,16 +61,17 @@ function RouteErrorState({ reset }: { reset?: () => void }) {
 function NotFoundState() {
 	return (
 		<div className="flex min-h-svh items-center justify-center p-6">
-			<ErrorState
-				className="max-w-md border-solid"
-				title={m.not_found_title()}
-				description={m.not_found_description()}
-				action={
-					<Button asChild variant="outline" size="sm">
-						<Link to="/">{m.not_found_cta()}</Link>
-					</Button>
-				}
-			/>
+			<div className="flex w-full max-w-md flex-col items-center gap-6 rounded-2xl bg-card px-6 py-10 text-center shadow-soft">
+				<div className="flex flex-col gap-1">
+					<h1 className="text-xl font-semibold">{m.not_found_title()}</h1>
+					<p className="text-sm text-muted-foreground">
+						{m.not_found_description()}
+					</p>
+				</div>
+				<Button asChild>
+					<Link to="/">{m.not_found_cta()}</Link>
+				</Button>
+			</div>
 		</div>
 	);
 }

@@ -8,24 +8,19 @@ import { getLocale, locales, setLocale } from "#/paraglide/runtime";
 
 type Locale = (typeof locales)[number];
 
+/** Each language in its own words, so anyone can find theirs. */
+const LOCALE_NAME: Record<Locale, string> = { fr: "Français", en: "English" };
+
 export default function ParaglideLocaleSwitcher({
 	onLocaleChange,
-	compact = false,
 }: {
 	onLocaleChange?: (locale: Locale) => void;
-	/** Drop the "current locale" caption — for chrome where the pills speak for themselves. */
-	compact?: boolean;
 }) {
 	const currentLocale = getLocale();
 
 	return (
 		<fieldset className="flex items-center gap-2 border-0 p-0 m-0">
 			<legend className="sr-only">{m.language_label()}</legend>
-			{compact ? null : (
-				<span className="text-sm text-muted-foreground">
-					{m.current_locale({ locale: currentLocale })}
-				</span>
-			)}
 			<div className="flex gap-1">
 				{locales.map((locale) => (
 					<button
@@ -39,11 +34,11 @@ export default function ParaglideLocaleSwitcher({
 						className={cn(
 							"rounded-full border px-3 py-1 text-sm font-medium transition-colors",
 							locale === currentLocale
-								? "border-primary bg-primary text-primary-foreground"
-								: "border-border bg-background text-foreground hover:bg-accent",
+								? "border-brand bg-brand text-brand-foreground"
+								: "border-border bg-card text-foreground hover:bg-accent",
 						)}
 					>
-						{locale.toUpperCase()}
+						{LOCALE_NAME[locale]}
 					</button>
 				))}
 			</div>

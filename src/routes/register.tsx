@@ -96,12 +96,9 @@ function RegisterPage() {
 
 	return (
 		<AuthLayout>
-			<div className="flex flex-col gap-2">
-				<h1 className="text-2xl font-semibold tracking-tight">
-					{m.register_title()}
-				</h1>
-				<p className="text-sm text-muted-foreground">{m.register_subtitle()}</p>
-			</div>
+			<h1 className="text-2xl font-semibold tracking-tight text-balance">
+				{m.register_title()}
+			</h1>
 
 			<Form {...form}>
 				<form
@@ -219,7 +216,7 @@ function RegisterPage() {
 				<Link
 					to="/login"
 					search={{ redirect }}
-					className="font-medium text-primary underline-offset-4 hover:underline"
+					className="font-medium text-brand underline underline-offset-4"
 				>
 					{m.register_login_cta()}
 				</Link>

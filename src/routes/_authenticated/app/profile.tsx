@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -9,14 +9,8 @@ import { z } from "zod";
 import LocaleSwitcher from "#/components/LocaleSwitcher";
 import { PageContainer } from "#/components/layout/page-container.tsx";
 import { PageHeader } from "#/components/layout/page-header.tsx";
+import { Section } from "#/components/layout/section.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "#/components/ui/card.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -26,6 +20,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "#/components/ui/dialog.tsx";
+import { ErrorState } from "#/components/ui/error-state.tsx";
 import {
 	Form,
 	FormControl,
@@ -41,7 +36,7 @@ import {
 	profileQueries,
 	updateProfile,
 } from "#/features/profile/api";
-import { sessionQueryKey } from "#/lib/session-client";
+import { ApiError } from "#/lib/backend-client/api-error";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_authenticated/app/profile")({
@@ -57,8 +52,9 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
 function ProfilePage() {
 	const queryClient = useQueryClient();
-	const router = useRouter();
-	const { data: profile } = useQuery(profileQueries.mine());
+	const navigate = useNavigate();
+	const profileQuery = useQuery(profileQueries.mine());
+	const profile = profileQuery.data;
 	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
 	const form = useForm<ProfileFormValues>({
@@ -86,13 +82,16 @@ function ProfilePage() {
 	const deleteMutation = useMutation({
 		mutationFn: deleteAccount,
 		onSuccess: async () => {
-			await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
-			// Re-runs beforeLoad so `_authenticated`'s guard sees the now-invalid
-			// session and redirects to /login.
-			await router.invalidate();
+			await navigate({ to: "/login", search: { redirect: "/app/home" } });
+			queryClient.clear();
+			toast.success(m.profile_delete_account_success());
 		},
-		onError: () => {
-			toast.error(m.profile_delete_account_error());
+		onError: (error) => {
+			toast.error(
+				error instanceof ApiError && error.status === 409
+					? m.profile_delete_account_blocked()
+					: m.profile_delete_account_error(),
+			);
 		},
 	});
 
@@ -100,6 +99,14 @@ function ProfilePage() {
 		updateMutation.mutate(values);
 	}
 
+	if (profileQuery.isError) {
+		return (
+			<PageContainer width="narrow">
+				<PageHeader title={m.profile_title()} />
+				<ErrorState onRetry={() => void profileQuery.refetch()} />
+			</PageContainer>
+		);
+	}
 	if (!profile) {
 		return (
 			<PageContainer width="narrow">
@@ -115,127 +122,108 @@ function ProfilePage() {
 		<PageContainer width="narrow">
 			<PageHeader title={m.profile_title()} />
 
-			<Card>
-				<CardHeader>
-					<CardTitle>{m.profile_personal_info_title()}</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<Form {...form}>
-						<form
-							onSubmit={form.handleSubmit(onSubmit)}
-							className="flex flex-col gap-4"
+			<Section as="h2" title={m.profile_personal_info_title()}>
+				<Form {...form}>
+					<form
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="flex flex-col gap-4"
+					>
+						<FormField
+							control={form.control}
+							name="firstName"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>{m.register_first_name_label()}</FormLabel>
+									<FormControl>
+										<Input {...field} />
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="lastName"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>{m.register_last_name_label()}</FormLabel>
+									<FormControl>
+										<Input {...field} />
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="phoneNumber"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>{m.register_phone_label()}</FormLabel>
+									<FormControl>
+										<Input {...field} />
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<div className="flex flex-col gap-1">
+							<span className="text-sm font-medium">
+								{m.profile_email_label()}
+							</span>
+							<span className="text-sm text-muted-foreground">
+								{profile.email}
+							</span>
+						</div>
+						<Button
+							type="submit"
+							className="self-start"
+							disabled={updateMutation.isPending}
 						>
-							<FormField
-								control={form.control}
-								name="firstName"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>{m.register_first_name_label()}</FormLabel>
-										<FormControl>
-											<Input {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
-								name="lastName"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>{m.register_last_name_label()}</FormLabel>
-										<FormControl>
-											<Input {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
-								name="phoneNumber"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>{m.register_phone_label()}</FormLabel>
-										<FormControl>
-											<Input {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<div className="flex flex-col gap-1">
-								<span className="text-sm font-medium">
-									{m.profile_email_label()}
-								</span>
-								<span className="text-sm text-muted-foreground">
-									{profile.email}
-								</span>
-							</div>
+							{m.profile_save_cta()}
+						</Button>
+					</form>
+				</Form>
+			</Section>
+
+			<Section as="h2" title={m.profile_locale_title()}>
+				<LocaleSwitcher />
+			</Section>
+
+			<Section as="h2" title={m.profile_delete_account_title()}>
+				<Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+					<DialogTrigger asChild>
+						<Button variant="outline" className="self-start text-destructive">
+							{m.profile_delete_account_trigger_cta()}
+						</Button>
+					</DialogTrigger>
+					<DialogContent>
+						<DialogHeader>
+							<DialogTitle>
+								{m.profile_delete_account_confirm_title()}
+							</DialogTitle>
+							<DialogDescription>
+								{m.profile_delete_account_confirm_description()}
+							</DialogDescription>
+						</DialogHeader>
+						<DialogFooter>
 							<Button
-								type="submit"
-								className="self-start"
-								disabled={updateMutation.isPending}
+								variant="outline"
+								onClick={() => setDeleteDialogOpen(false)}
 							>
-								{m.profile_save_cta()}
+								{m.profile_delete_account_cancel_cta()}
 							</Button>
-						</form>
-					</Form>
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>{m.profile_locale_title()}</CardTitle>
-					<CardDescription>{m.profile_locale_description()}</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<LocaleSwitcher />
-				</CardContent>
-			</Card>
-
-			<Card className="border-destructive/50">
-				<CardHeader>
-					<CardTitle>{m.profile_delete_account_title()}</CardTitle>
-					<CardDescription>
-						{m.profile_delete_account_description()}
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-						<DialogTrigger asChild>
-							<Button variant="destructive">
-								{m.profile_delete_account_trigger_cta()}
+							<Button
+								variant="destructive"
+								disabled={deleteMutation.isPending}
+								onClick={() => deleteMutation.mutate()}
+							>
+								{m.profile_delete_account_confirm_cta()}
 							</Button>
-						</DialogTrigger>
-						<DialogContent>
-							<DialogHeader>
-								<DialogTitle>
-									{m.profile_delete_account_confirm_title()}
-								</DialogTitle>
-								<DialogDescription>
-									{m.profile_delete_account_confirm_description()}
-								</DialogDescription>
-							</DialogHeader>
-							<DialogFooter>
-								<Button
-									variant="outline"
-									onClick={() => setDeleteDialogOpen(false)}
-								>
-									{m.profile_delete_account_cancel_cta()}
-								</Button>
-								<Button
-									variant="destructive"
-									disabled={deleteMutation.isPending}
-									onClick={() => deleteMutation.mutate()}
-								>
-									{m.profile_delete_account_confirm_cta()}
-								</Button>
-							</DialogFooter>
-						</DialogContent>
-					</Dialog>
-				</CardContent>
-			</Card>
+						</DialogFooter>
+					</DialogContent>
+				</Dialog>
+			</Section>
 		</PageContainer>
 	);
 }

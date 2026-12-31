@@ -46,6 +46,8 @@ export interface Turn {
 	contributionAmount: number;
 	payoutAmount: number | null;
 	participantName: string | null;
+	/** The account of the member receiving this turn's pot. */
+	userId: string | null;
 	beneficiaryStatus: BeneficiaryStatus | null;
 	amountReceived: number | null;
 }
@@ -79,6 +81,7 @@ function toTurn(backendTurn: BackendTurn): Turn {
 		contributionAmount: backendTurn.contributionAmount,
 		payoutAmount: backendTurn.payoutAmount,
 		participantName,
+		userId: user?.id ?? null,
 		beneficiaryStatus: backendTurn.beneficiary?.status ?? null,
 		amountReceived: backendTurn.beneficiary?.amountReceived ?? null,
 	};

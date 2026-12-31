@@ -44,7 +44,7 @@ function Stepper({
 								"relative flex flex-1 flex-col items-center",
 								index !== 0 &&
 									"before:absolute before:top-4 before:right-[calc(50%+1rem)] before:h-0.5 before:w-[calc(100%-2rem)] before:-translate-y-1/2 before:bg-border",
-								index !== 0 && (isCompleted || isActive) && "before:bg-primary",
+								index !== 0 && (isCompleted || isActive) && "before:bg-brand",
 							)}
 						>
 							<span
@@ -54,9 +54,8 @@ function Stepper({
 								}
 								className={cn(
 									"flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-medium",
-									isCompleted &&
-										"border-primary bg-primary text-primary-foreground",
-									isActive && "border-primary text-primary",
+									isCompleted && "border-brand bg-brand text-primary",
+									isActive && "border-brand bg-primary text-primary-foreground",
 									!isCompleted &&
 										!isActive &&
 										"border-border text-muted-foreground",

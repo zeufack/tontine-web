@@ -48,6 +48,9 @@ export const backendTontineSchema = z.object({
 	configuration: z.record(z.string(), z.unknown()).nullish(),
 	tontineType: z.object({ id: z.string(), name: z.string() }),
 	participants: z.array(backendParticipantSummarySchema),
+	/** Active members. Only the list has it, where `participants` may hold
+	 * nobody but the caller. */
+	participantCount: z.number().optional(),
 });
 export type BackendTontine = z.infer<typeof backendTontineSchema>;
 
@@ -97,42 +100,6 @@ export async function fetchTontineById(
 	return backendTontineSchema.parse(raw);
 }
 
-// Ad hoc, computed on every call by the backend — not the (nullable, cached)
-// `statistics` jsonb column on the entity itself.
-export interface TontineStatistics {
-	totalParticipants: number;
-	totalContributions: number;
-	totalContributed: number;
-	activeContributions: number;
-	pendingContributions: number;
-	tontineStatus: TontineStatus;
-	createdAt: string;
-	lastActivity: string;
-}
-
-export async function fetchTontineStatistics(
-	accessToken: string,
-	id: string,
-): Promise<TontineStatistics> {
-	return apiFetch(`/tontines/${id}/statistics`, accessToken);
-}
-
-/**
- * Throws (via apiFetch, a normalized message) on the backend's own 400s —
- * "not in draft status" or "fewer than 2 participants" — so callers should
- * still gate the CTA on participant count for good UX, but must also handle
- * this rejecting.
- */
-export async function activateTontine(
-	accessToken: string,
-	id: string,
-): Promise<BackendTontine> {
-	const raw = await apiFetch(`/tontines/${id}/activate`, accessToken, {
-		method: "POST",
-	});
-	return backendTontineSchema.parse(raw);
-}
-
 export const tontineTypeSummarySchema = z.object({
 	id: z.string(),
 	name: z.string(),
@@ -178,9 +145,31 @@ export async function createTontine(
 	return backendTontineSchema.parse(raw);
 }
 
-// Only the fields this app needs are validated — the real response is a full
-// Participant (positionConfiguration, preferences, statistics, nested
-// tontine/user, ...) that zod silently strips down to this shape.
+const invitationSchema = z.object({
+	name: z.string(),
+	organiserName: z.string().nullable(),
+	contributionAmount: z.number().nullable(),
+	currency: z.string().nullable(),
+	contributionFrequency: z.string(),
+	payoutOrder: z.string(),
+	memberCount: z.number(),
+	acceptsMembers: z.boolean(),
+	membershipStatus: participantStatusSchema.nullable(),
+});
+export type Invitation = z.infer<typeof invitationSchema>;
+
+/** What an invitation link leads to, readable before joining. */
+export async function fetchInvitation(
+	accessToken: string,
+	tontineId: string,
+): Promise<Invitation> {
+	const raw = await apiFetch(
+		`/tontines/${encodeURIComponent(tontineId)}/invitation`,
+		accessToken,
+	);
+	return invitationSchema.parse(raw);
+}
+
 const joinTontineResultSchema = z.object({
 	id: z.string(),
 	status: participantStatusSchema,

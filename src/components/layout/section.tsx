@@ -2,52 +2,32 @@ import type { ReactNode } from "react";
 
 import { cn } from "#/lib/utils.ts";
 
-/**
- * A titled, non-Card block — for a page's primary table or row list, where
- * wrapping in a Card would eat 32px of horizontal room on a 360px screen and
- * add a second scroll edge beside the table's own `overflow-x-auto`.
- *
- * Replaces the hand-rolled `"flex flex-col gap-3 border-t pt-6"` divider that
- * was duplicated verbatim in cycles.tsx and contributions.tsx, and the six
- * ad-hoc `text-sm font-semibold text-muted-foreground` sub-headings.
- */
+/** A titled white panel: the building block of every page. */
 function Section({
 	title,
-	description,
+	as: Heading = "h3",
 	actions,
-	separated = false,
 	children,
 	className,
 }: {
 	title?: ReactNode;
-	description?: ReactNode;
+	/** `h2` where the page has no hidden tab heading above it. */
+	as?: "h2" | "h3";
 	actions?: ReactNode;
-	/** Draw a top rule — for a section following another within the same page. */
-	separated?: boolean;
-	children: ReactNode;
+	children?: ReactNode;
 	className?: string;
 }) {
 	return (
 		<section
 			className={cn(
-				"flex flex-col gap-3",
-				separated && "border-t pt-6",
+				"flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-4 shadow-soft sm:p-5",
 				className,
 			)}
 		>
 			{title || actions ? (
-				<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-					<div className="flex min-w-0 flex-col gap-1">
-						{title ? (
-							<h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-								{title}
-							</h3>
-						) : null}
-						{description ? (
-							<p className="text-sm text-muted-foreground">{description}</p>
-						) : null}
-					</div>
-					{actions ? <div className="shrink-0">{actions}</div> : null}
+				<div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+					<Heading className="font-semibold">{title}</Heading>
+					{actions}
 				</div>
 			) : null}
 			{children}
