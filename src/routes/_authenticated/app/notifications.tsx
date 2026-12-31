@@ -7,14 +7,9 @@ import { z } from "zod";
 
 import { PageContainer } from "#/components/layout/page-container.tsx";
 import { PageHeader } from "#/components/layout/page-header.tsx";
+import { Section } from "#/components/layout/section.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "#/components/ui/card.tsx";
+import { ErrorState } from "#/components/ui/error-state.tsx";
 import {
 	Form,
 	FormControl,
@@ -23,6 +18,7 @@ import {
 	FormLabel,
 } from "#/components/ui/form.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { Label } from "#/components/ui/label.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import {
@@ -66,7 +62,8 @@ type QuietHoursFormValues = z.infer<typeof quietHoursFormSchema>;
 
 function NotificationsPage() {
 	const queryClient = useQueryClient();
-	const { data: preferences } = useQuery(notificationPreferencesQueries.mine());
+	const preferencesQuery = useQuery(notificationPreferencesQueries.mine());
+	const preferences = preferencesQuery.data;
 
 	const toggleMutation = useMutation({
 		mutationFn: updateNotificationPreferencesForCurrentUser,
@@ -104,6 +101,14 @@ function NotificationsPage() {
 		},
 	});
 
+	if (preferencesQuery.isError) {
+		return (
+			<PageContainer width="narrow">
+				<PageHeader title={m.notifications_title()} />
+				<ErrorState onRetry={() => void preferencesQuery.refetch()} />
+			</PageContainer>
+		);
+	}
 	if (!preferences) {
 		return (
 			<PageContainer width="narrow">
@@ -126,110 +131,88 @@ function NotificationsPage() {
 		<PageContainer width="narrow">
 			<PageHeader title={m.notifications_title()} />
 
-			<Card>
-				<CardHeader>
-					<CardTitle>{m.notifications_channels_title()}</CardTitle>
-					<CardDescription>
-						{m.notifications_channels_description()}
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
-					{CHANNEL_TOGGLES.map(({ key, label }) => (
-						<div key={key} className="flex items-center justify-between">
-							<span className="text-sm font-medium">{label()}</span>
-							<Switch
-								checked={preferences[key]}
-								onCheckedChange={(checked) => handleToggle(key, checked)}
-							/>
-						</div>
-					))}
-				</CardContent>
-			</Card>
+			<Section as="h2" title={m.notifications_channels_title()}>
+				{CHANNEL_TOGGLES.map(({ key, label }) => (
+					<div key={key} className="flex items-center justify-between">
+						<Label htmlFor={key}>{label()}</Label>
+						<Switch
+							id={key}
+							checked={preferences[key]}
+							onCheckedChange={(checked) => handleToggle(key, checked)}
+						/>
+					</div>
+				))}
+			</Section>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>{m.notifications_events_title()}</CardTitle>
-					<CardDescription>
-						{m.notifications_events_description()}
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
-					{EVENT_TOGGLES.map(({ key, label }) => (
-						<div key={key} className="flex items-center justify-between">
-							<span className="text-sm font-medium">{label()}</span>
-							<Switch
-								checked={preferences[key]}
-								onCheckedChange={(checked) => handleToggle(key, checked)}
-							/>
-						</div>
-					))}
-				</CardContent>
-			</Card>
+			<Section as="h2" title={m.notifications_events_title()}>
+				{EVENT_TOGGLES.map(({ key, label }) => (
+					<div key={key} className="flex items-center justify-between">
+						<Label htmlFor={key}>{label()}</Label>
+						<Switch
+							id={key}
+							checked={preferences[key]}
+							onCheckedChange={(checked) => handleToggle(key, checked)}
+						/>
+					</div>
+				))}
+			</Section>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>{m.notifications_quiet_hours_title()}</CardTitle>
-					<CardDescription>
-						{m.notifications_quiet_hours_description()}
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<Form {...quietHoursForm}>
-						<form
-							onSubmit={quietHoursForm.handleSubmit(onSubmitQuietHours)}
-							className="flex flex-col gap-4"
+			<Section as="h2" title={m.notifications_quiet_hours_title()}>
+				<Form {...quietHoursForm}>
+					<form
+						onSubmit={quietHoursForm.handleSubmit(onSubmitQuietHours)}
+						className="flex flex-col gap-4"
+					>
+						<FormField
+							control={quietHoursForm.control}
+							name="quietHoursStart"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>
+										{m.notifications_quiet_hours_start_label()}
+									</FormLabel>
+									<FormControl>
+										<Input type="time" {...field} />
+									</FormControl>
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={quietHoursForm.control}
+							name="quietHoursEnd"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>
+										{m.notifications_quiet_hours_end_label()}
+									</FormLabel>
+									<FormControl>
+										<Input type="time" {...field} />
+									</FormControl>
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={quietHoursForm.control}
+							name="timezone"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>{m.notifications_timezone_label()}</FormLabel>
+									<FormControl>
+										<Input {...field} />
+									</FormControl>
+								</FormItem>
+							)}
+						/>
+						<Button
+							type="submit"
+							className="self-start"
+							disabled={quietHoursMutation.isPending}
 						>
-							<FormField
-								control={quietHoursForm.control}
-								name="quietHoursStart"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>
-											{m.notifications_quiet_hours_start_label()}
-										</FormLabel>
-										<FormControl>
-											<Input type="time" {...field} />
-										</FormControl>
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={quietHoursForm.control}
-								name="quietHoursEnd"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>
-											{m.notifications_quiet_hours_end_label()}
-										</FormLabel>
-										<FormControl>
-											<Input type="time" {...field} />
-										</FormControl>
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={quietHoursForm.control}
-								name="timezone"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>{m.notifications_timezone_label()}</FormLabel>
-										<FormControl>
-											<Input {...field} />
-										</FormControl>
-									</FormItem>
-								)}
-							/>
-							<Button
-								type="submit"
-								className="self-start"
-								disabled={quietHoursMutation.isPending}
-							>
-								{m.notifications_save_cta()}
-							</Button>
-						</form>
-					</Form>
-				</CardContent>
-			</Card>
+							{m.notifications_save_cta()}
+						</Button>
+					</form>
+				</Form>
+			</Section>
 		</PageContainer>
 	);
 }

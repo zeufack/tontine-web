@@ -53,7 +53,9 @@ function TontineWordmark({
 			)}
 			{...props}
 		>
-			<TontineLogo className="size-[1.2em] shrink-0" />
+			<span className="flex size-[1.7em] shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+				<TontineLogo className="size-[1.15em]" />
+			</span>
 			<span>{m.brand_name()}</span>
 		</span>
 	);

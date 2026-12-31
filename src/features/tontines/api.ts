@@ -1,26 +1,26 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import {
-	activateTontine as activateTontineOnBackend,
 	type BackendTontine,
 	type ContributionFrequency,
 	createTontine as createTontineOnBackend,
 	type DurationType,
+	fetchInvitation,
 	fetchMyTontinePermissions,
 	fetchMyTontines,
 	fetchTontineById,
-	fetchTontineStatistics,
 	fetchTontineTypes,
+	type Invitation,
 	type JoinTontineResult,
 	joinTontine as joinTontineOnBackend,
-	type TontineStatistics,
+	type ParticipantStatus,
 	type TontineStatus,
 } from "#/lib/backend-client/tontines";
 import type { PayoutStrategy } from "#/lib/mock-data/schemas";
 import { readSessionCookie } from "#/lib/session-cookie";
 import { type TontineMembership, toTontineMembership } from "./permissions";
 
-export type { TontineStatus, TontineStatistics };
+export type { TontineStatus };
 export type {
 	TontineMembership,
 	TontinePermission,
@@ -33,6 +33,8 @@ export interface Tontine {
 	status: TontineStatus;
 	frequency: BackendTontine["contributionFrequency"];
 	participantCount: number;
+	/** The caller's own membership; null for someone who isn't a member. */
+	membershipStatus: ParticipantStatus | null;
 	/** Best-effort only — the real backend has more tontine types than this
 	 * 3-value union covers (see `tontine_types` migration); an unrecognized
 	 * type surfaces here uncast. Cycle/strategy UI (#27) isn't wired to real
@@ -44,14 +46,19 @@ export interface Tontine {
 	currency: string;
 }
 
-function toTontine(backendTontine: BackendTontine): Tontine {
+function toTontine(backendTontine: BackendTontine, userId: string): Tontine {
+	const { participants } = backendTontine;
 	const rawCurrency = backendTontine.configuration?.currency;
 	return {
 		id: backendTontine.id,
 		name: backendTontine.name,
 		status: backendTontine.status,
 		frequency: backendTontine.contributionFrequency,
-		participantCount: backendTontine.participants.length,
+		participantCount:
+			backendTontine.participantCount ??
+			participants.filter(({ status }) => status === "active").length,
+		membershipStatus:
+			participants.find(({ user }) => user?.id === userId)?.status ?? null,
 		payoutStrategy: backendTontine.tontineType.name as PayoutStrategy,
 		currency: typeof rawCurrency === "string" ? rawCurrency : "XAF",
 	};
@@ -62,7 +69,7 @@ const fetchMyTontinesFromBackend = createServerFn({ method: "GET" }).handler(
 		const session = readSessionCookie();
 		if (!session) throw new Error("Not authenticated");
 		const tontines = await fetchMyTontines(session.accessToken);
-		return tontines.map(toTontine);
+		return tontines.map((tontine) => toTontine(tontine, session.user.id));
 	},
 );
 
@@ -76,41 +83,11 @@ const fetchTontineDetailFromBackend = createServerFn({ method: "GET" })
 		const session = readSessionCookie();
 		if (!session) throw new Error("Not authenticated");
 		const tontine = await fetchTontineById(session.accessToken, tontineId);
-		return toTontine(tontine);
+		return toTontine(tontine, session.user.id);
 	});
 
 export async function getTontineDetail(tontineId: string): Promise<Tontine> {
 	return fetchTontineDetailFromBackend({ data: tontineId });
-}
-
-const fetchTontineStatisticsFromBackend = createServerFn({ method: "GET" })
-	.validator((tontineId: string) => tontineId)
-	.handler(async ({ data: tontineId }): Promise<TontineStatistics> => {
-		const session = readSessionCookie();
-		if (!session) throw new Error("Not authenticated");
-		return fetchTontineStatistics(session.accessToken, tontineId);
-	});
-
-export async function getTontineStatistics(
-	tontineId: string,
-): Promise<TontineStatistics> {
-	return fetchTontineStatisticsFromBackend({ data: tontineId });
-}
-
-const activateTontineOnServer = createServerFn({ method: "POST" })
-	.validator((tontineId: string) => tontineId)
-	.handler(async ({ data: tontineId }): Promise<Tontine> => {
-		const session = readSessionCookie();
-		if (!session) throw new Error("Not authenticated");
-		const tontine = await activateTontineOnBackend(
-			session.accessToken,
-			tontineId,
-		);
-		return toTontine(tontine);
-	});
-
-export async function activateTontine(tontineId: string): Promise<Tontine> {
-	return activateTontineOnServer({ data: tontineId });
 }
 
 export interface CreateTontineInput {
@@ -172,7 +149,7 @@ const createTontineOnServer = createServerFn({ method: "POST" })
 				baseContributionAmount: input.contributionAmount,
 			},
 		});
-		return toTontine(tontine);
+		return toTontine(tontine, session.user.id);
 	});
 
 export async function createTontine(
@@ -181,7 +158,15 @@ export async function createTontine(
 	return createTontineOnServer({ data: input });
 }
 
-export type { JoinTontineResult };
+export type { Invitation, JoinTontineResult };
+
+const fetchInvitationFromBackend = createServerFn({ method: "GET" })
+	.validator((tontineId: string) => tontineId)
+	.handler(async ({ data: tontineId }): Promise<Invitation> => {
+		const session = readSessionCookie();
+		if (!session) throw new Error("Not authenticated");
+		return fetchInvitation(session.accessToken, tontineId);
+	});
 
 const joinTontineOnServer = createServerFn({ method: "POST" })
 	.validator((tontineId: string) => tontineId)
@@ -235,10 +220,12 @@ export const tontineQueries = {
 			queryFn: () => getTontineDetail(tontineId),
 		}),
 
-	statistics: (tontineId: string) =>
+	invitation: (tontineId: string) =>
 		queryOptions({
-			queryKey: ["tontine", tontineId, "statistics"] as const,
-			queryFn: () => getTontineStatistics(tontineId),
+			queryKey: ["invitation", tontineId] as const,
+			queryFn: () => fetchInvitationFromBackend({ data: tontineId }),
+			// Whether the request was approved must be current on every visit.
+			staleTime: 0,
 		}),
 
 	/**

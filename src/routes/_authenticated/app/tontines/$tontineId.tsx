@@ -8,10 +8,6 @@ import { PageHeader } from "#/components/layout/page-header.tsx";
 import { TontineStatusBadge } from "#/components/tontine/status-badges.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { getTontineMembership, tontineQueries } from "#/features/tontines/api";
-import {
-	hasPermission,
-	TONTINE_PERMISSIONS,
-} from "#/features/tontines/permissions";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_authenticated/app/tontines/$tontineId")(
@@ -23,15 +19,9 @@ export const Route = createFileRoute("/_authenticated/app/tontines/$tontineId")(
 	},
 );
 
-/**
- * Owns the `<h1>` for this whole subtree — it's the tontine's name, so each
- * tab leaf drops to `<h2>`. Before, the shell rendered only a `<nav>` and the
- * leaves started at `<h2>`, leaving the section with no `<h1>` at all and a
- * skipped heading level.
- */
+/** Owns the `<h1>` for this subtree: the tontine's name. */
 function TontineShell() {
 	const { tontineId } = Route.useParams();
-	const { membership } = Route.useRouteContext();
 	const { data: tontine } = useQuery(tontineQueries.detail(tontineId));
 
 	const tabs: NavTabItem[] = [
@@ -55,24 +45,6 @@ function TontineShell() {
 			params: { tontineId },
 			label: m.tontine_tab_cycles(),
 		},
-		...(hasPermission(membership, TONTINE_PERMISSIONS.FUNDS_DISTRIBUTE)
-			? ([
-					{
-						to: "/app/tontines/$tontineId/validation",
-						params: { tontineId },
-						label: m.tontine_tab_validation(),
-					},
-				] satisfies NavTabItem[])
-			: []),
-		...(hasPermission(membership, TONTINE_PERMISSIONS.TONTINE_EDIT)
-			? ([
-					{
-						to: "/app/tontines/$tontineId/settings",
-						params: { tontineId },
-						label: m.tontine_tab_settings(),
-					},
-				] satisfies NavTabItem[])
-			: []),
 	];
 
 	return (
@@ -90,7 +62,9 @@ function TontineShell() {
 				<PageHeader
 					title={tontine?.name ?? <Skeleton className="h-8 w-48" />}
 					badge={
-						tontine ? <TontineStatusBadge status={tontine.status} /> : null
+						tontine && tontine.status !== "active" ? (
+							<TontineStatusBadge status={tontine.status} />
+						) : null
 					}
 				/>
 

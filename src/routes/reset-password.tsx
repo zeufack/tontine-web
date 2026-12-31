@@ -72,7 +72,7 @@ function ResetPasswordPage() {
 
 	return (
 		<AuthLayout>
-			<h1 className="text-2xl font-semibold tracking-tight">
+			<h1 className="text-2xl font-semibold tracking-tight text-balance">
 				{m.reset_password_title()}
 			</h1>
 
@@ -137,7 +137,7 @@ function ResetPasswordPage() {
 			{submitError && (
 				<Link
 					to="/forgot-password"
-					className="text-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+					className="text-center text-sm font-medium text-brand underline underline-offset-4"
 				>
 					{m.reset_password_new_link_cta()}
 				</Link>

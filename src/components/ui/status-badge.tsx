@@ -1,15 +1,16 @@
 import { Badge } from "#/components/ui/badge.tsx";
 
 /**
- * Semantic tones a status can carry, deliberately named for *meaning* rather
- * than colour.
- *
- * The mapping below never resolves to Badge's `default` or `secondary`
- * variants: those are the brand indigo and teal fills, and brand colour must
- * not encode status — otherwise "active" and "this is our product" look the
- * same.
+ * What a status means, not its colour. `plain` is for the expected states:
+ * they read as text, so the badges left mark what needs attention.
  */
-export type StatusTone = "neutral" | "info" | "pending" | "success" | "danger";
+export type StatusTone =
+	| "plain"
+	| "neutral"
+	| "info"
+	| "pending"
+	| "success"
+	| "danger";
 
 const TONE_VARIANT = {
 	neutral: "neutral",
@@ -38,6 +39,9 @@ export function createStatusBadge<S extends string>(
 	return function StatusBadge({ status }: { status: S }) {
 		const meta = map[status];
 		if (!meta) return null;
+		if (meta.tone === "plain") {
+			return <span className="text-muted-foreground">{meta.label()}</span>;
+		}
 		return <Badge variant={TONE_VARIANT[meta.tone]}>{meta.label()}</Badge>;
 	};
 }

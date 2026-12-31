@@ -43,7 +43,12 @@ function VerifyEmailPage() {
 					{m.verify_email_success()}
 				</Alert>
 			)}
-			<Button asChild size="lg" className="w-full">
+			<Button
+				asChild
+				size="lg"
+				variant={error ? "outline" : "default"}
+				className="w-full"
+			>
 				<Link to="/app/home">{m.verify_email_continue_cta()}</Link>
 			</Button>
 		</AuthLayout>

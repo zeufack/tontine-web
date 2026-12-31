@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { deleteUser, fetchUser, updateUser } from "#/lib/backend-client/users";
-import { readSessionCookie } from "#/lib/session-cookie";
+import { clearSessionCookie, readSessionCookie } from "#/lib/session-cookie";
 
 export interface UserProfile {
 	id: string;
@@ -64,6 +64,7 @@ const deleteAccountOnBackend = createServerFn({ method: "POST" }).handler(
 		const session = readSessionCookie();
 		if (!session) throw new Error("Not authenticated");
 		await deleteUser(session.accessToken, session.user.id);
+		clearSessionCookie();
 	},
 );
 

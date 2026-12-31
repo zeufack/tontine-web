@@ -69,12 +69,9 @@ function LoginPage() {
 
 	return (
 		<AuthLayout>
-			<div className="flex flex-col gap-2">
-				<h1 className="text-2xl font-semibold tracking-tight">
-					{m.login_title()}
-				</h1>
-				<p className="text-sm text-muted-foreground">{m.login_subtitle()}</p>
-			</div>
+			<h1 className="text-2xl font-semibold tracking-tight text-balance">
+				{m.login_title()}
+			</h1>
 
 			{notice === "confirm-email" && (
 				<Alert role="status" variant="info">
@@ -125,7 +122,7 @@ function LoginPage() {
 					/>
 					<Link
 						to="/forgot-password"
-						className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+						className="self-start text-sm font-medium text-brand underline underline-offset-4"
 					>
 						{m.login_forgot_password_link()}
 					</Link>
@@ -152,7 +149,7 @@ function LoginPage() {
 				<Link
 					to="/register"
 					search={{ redirect }}
-					className="font-medium text-primary underline-offset-4 hover:underline"
+					className="font-medium text-brand underline underline-offset-4"
 				>
 					{m.login_register_cta()}
 				</Link>

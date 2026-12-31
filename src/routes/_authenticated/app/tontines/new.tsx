@@ -8,9 +8,14 @@ import { z } from "zod";
 
 import { PageContainer } from "#/components/layout/page-container.tsx";
 import { PageHeader } from "#/components/layout/page-header.tsx";
+import {
+	FREQUENCY_LABEL,
+	PAYOUT_ORDER_LABEL,
+} from "#/components/tontine/labels.ts";
 import { StrategyExplainer } from "#/components/tontine/strategy-explainer.tsx";
 import { Amount } from "#/components/ui/amount.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { DetailList, DetailRow } from "#/components/ui/detail-list.tsx";
 import {
 	Form,
 	FormControl,
@@ -52,9 +57,15 @@ const wizardSchema = z.object({
 		.positive(m.validation_required()),
 	frequency: tontineFrequencySchema,
 	durationType: durationTypeSchema,
-	cycleCount: z.coerce.number<string | number>().int().positive().optional(),
-	endDate: z.string().optional(),
-	goalAmount: z.coerce.number<string | number>().positive().optional(),
+	cycleCount: z.coerce
+		.number<string | number>()
+		.int(m.validation_required())
+		.positive(m.validation_required())
+		.optional(),
+	goalAmount: z.coerce
+		.number<string | number>()
+		.positive(m.validation_required())
+		.optional(),
 	payoutStrategy: payoutStrategySchema,
 });
 
@@ -70,7 +81,6 @@ const STEP_FIELDS: Array<Array<keyof WizardValues>> = [
 		"frequency",
 		"durationType",
 		"cycleCount",
-		"endDate",
 		"goalAmount",
 	],
 	["payoutStrategy"],
@@ -87,10 +97,10 @@ function NewTontinePage() {
 		defaultValues: {
 			name: "",
 			currency: "XAF",
-			contributionAmount: 0,
+			contributionAmount: "",
 			frequency: "monthly",
 			durationType: "fixed_cycles",
-			cycleCount: 12,
+			cycleCount: 1,
 			payoutStrategy: "rotating",
 		},
 	});
@@ -104,12 +114,10 @@ function NewTontinePage() {
 				params: { tontineId: tontine.id },
 			});
 		},
-		onError: (error) => {
+		onError: () => {
 			// Without this the submit button simply re-enabled and nothing else
 			// happened — a silent failure at the very end of a multi-step wizard.
-			toast.error(
-				error instanceof Error ? error.message : m.wizard_create_error(),
-			);
+			toast.error(m.wizard_create_error());
 		},
 	});
 
@@ -139,14 +147,13 @@ function NewTontinePage() {
 			payoutStrategy: values.payoutStrategy,
 			durationType: values.durationType,
 			cycleCount: values.cycleCount,
-			endDate: values.endDate,
 			goalAmount: values.goalAmount,
 		});
 	}
 
 	return (
 		<PageContainer width="narrow">
-			<PageHeader title={m.wizard_submit_cta()} />
+			<PageHeader title={m.dashboard_empty_cta()} />
 			<Stepper
 				steps={steps}
 				currentStep={step}
@@ -158,7 +165,7 @@ function NewTontinePage() {
 			<Form {...form}>
 				<form
 					onSubmit={form.handleSubmit(onSubmit)}
-					className="flex flex-col gap-6"
+					className="flex flex-col gap-6 rounded-2xl border bg-card p-5 shadow-soft"
 				>
 					{step === 0 && (
 						<div className="flex flex-col gap-4">
@@ -192,7 +199,9 @@ function NewTontinePage() {
 													</SelectTrigger>
 												</FormControl>
 												<SelectContent>
-													<SelectItem value="XAF">XAF</SelectItem>
+													<SelectItem value="XAF">
+														{m.wizard_currency_xaf()}
+													</SelectItem>
 													<SelectItem value="EUR">EUR</SelectItem>
 													<SelectItem value="NGN">NGN</SelectItem>
 												</SelectContent>
@@ -248,9 +257,6 @@ function NewTontinePage() {
 												<SelectItem value="yearly">
 													{m.frequency_yearly()}
 												</SelectItem>
-												<SelectItem value="custom">
-													{m.frequency_custom()}
-												</SelectItem>
 											</SelectContent>
 										</Select>
 										<FormMessage />
@@ -263,7 +269,15 @@ function NewTontinePage() {
 								render={({ field }) => (
 									<FormItem>
 										<FormLabel>{m.wizard_duration_type_label()}</FormLabel>
-										<Select value={field.value} onValueChange={field.onChange}>
+										<Select
+											value={field.value}
+											onValueChange={(value) => {
+												field.onChange(value);
+												// A hidden field must not keep a value that blocks "Next".
+												form.resetField("cycleCount");
+												form.resetField("goalAmount");
+											}}
+										>
 											<FormControl>
 												<SelectTrigger className="w-full">
 													<SelectValue />
@@ -272,9 +286,6 @@ function NewTontinePage() {
 											<SelectContent>
 												<SelectItem value="fixed_cycles">
 													{m.duration_type_fixed_cycles()}
-												</SelectItem>
-												<SelectItem value="fixed_time">
-													{m.duration_type_fixed_time()}
 												</SelectItem>
 												<SelectItem value="open_ended">
 													{m.duration_type_open_ended()}
@@ -297,21 +308,6 @@ function NewTontinePage() {
 											<FormLabel>{m.wizard_cycle_count_label()}</FormLabel>
 											<FormControl>
 												<Input type="number" min="1" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							)}
-							{durationType === "fixed_time" && (
-								<FormField
-									control={form.control}
-									name="endDate"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>{m.wizard_end_date_label()}</FormLabel>
-											<FormControl>
-												<Input type="date" {...field} />
 											</FormControl>
 											<FormMessage />
 										</FormItem>
@@ -367,33 +363,7 @@ function NewTontinePage() {
 						</div>
 					)}
 
-					{step === 2 && (
-						<div className="flex flex-col gap-4">
-							<h2 className="text-lg font-semibold">
-								{m.wizard_review_step_title()}
-							</h2>
-							<div>
-								<h3 className="text-sm font-semibold text-muted-foreground">
-									{m.wizard_review_basics_heading()}
-								</h3>
-								<p className="flex items-center gap-2">
-									<span>{form.getValues("name")}</span>
-									<Amount
-										value={Number(form.getValues("contributionAmount"))}
-										currency={form.getValues("currency")}
-									/>
-								</p>
-							</div>
-							<div>
-								<h3 className="text-sm font-semibold text-muted-foreground">
-									{m.wizard_review_strategy_heading()}
-								</h3>
-								<StrategyExplainer
-									strategy={form.getValues("payoutStrategy")}
-								/>
-							</div>
-						</div>
-					)}
+					{step === 2 && <Review values={form.getValues()} />}
 
 					<div className="flex gap-2">
 						{step > 0 && (
@@ -415,5 +385,42 @@ function NewTontinePage() {
 				</form>
 			</Form>
 		</PageContainer>
+	);
+}
+
+function Review({ values }: { values: WizardInput }) {
+	const { currency, durationType } = values;
+	return (
+		<div>
+			<h2 className="sr-only">{m.wizard_review_step_title()}</h2>
+			<DetailList>
+				<DetailRow label={m.wizard_name_label()}>{values.name}</DetailRow>
+				<DetailRow label={m.wizard_contribution_amount_label()}>
+					<Amount
+						value={Number(values.contributionAmount)}
+						currency={currency}
+					/>
+				</DetailRow>
+				<DetailRow label={m.wizard_frequency_label()}>
+					{FREQUENCY_LABEL[values.frequency]?.()}
+				</DetailRow>
+				{durationType === "fixed_cycles" ? (
+					<DetailRow label={m.wizard_cycle_count_label()}>
+						{values.cycleCount}
+					</DetailRow>
+				) : durationType === "goal_based" ? (
+					<DetailRow label={m.wizard_goal_amount_label()}>
+						<Amount value={Number(values.goalAmount)} currency={currency} />
+					</DetailRow>
+				) : (
+					<DetailRow label={m.wizard_duration_type_label()}>
+						{m.duration_type_open_ended()}
+					</DetailRow>
+				)}
+				<DetailRow label={m.wizard_review_strategy_heading()}>
+					{PAYOUT_ORDER_LABEL[values.payoutStrategy]?.()}
+				</DetailRow>
+			</DetailList>
+		</div>
 	);
 }

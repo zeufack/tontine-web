@@ -8,22 +8,23 @@ import {
 	type SortingState,
 	useReactTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown, UsersIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { PageHeader } from "#/components/layout/page-header.tsx";
+import { Section } from "#/components/layout/section.tsx";
 import { InviteLinkField } from "#/components/tontine/invite-link-field.tsx";
 import { MemberIdentity } from "#/components/tontine/member-identity.tsx";
 import { ParticipantStatusBadge } from "#/components/tontine/status-badges.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "#/components/ui/card.tsx";
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "#/components/ui/dialog.tsx";
 import { EmptyState } from "#/components/ui/empty-state.tsx";
 import { QueryState } from "#/components/ui/query-state.tsx";
 import {
@@ -51,6 +52,9 @@ export const Route = createFileRoute(
 )({
 	component: MembersPage,
 });
+
+/** Columns hidden on a phone, so the actions stay in view. */
+const WIDE_ONLY = new Set(["joinedAt"]);
 
 function SortableHeader({
 	label,
@@ -80,7 +84,9 @@ function MembersPage() {
 	// Approve/suspend: the backend requires `member:manage`.
 	const { has } = useTontineRole();
 	const canManageMembers = has(TONTINE_PERMISSIONS.MEMBER_MANAGE);
+	const { session } = Route.useRouteContext();
 	const queryClient = useQueryClient();
+	const [suspending, setSuspending] = useState<Member | null>(null);
 	const [sorting, setSorting] = useState<SortingState>([]);
 
 	const membersQuery = useQuery(memberQueries.list(tontineId));
@@ -95,26 +101,34 @@ function MembersPage() {
 	const activateMutation = useMutation({
 		mutationFn: activateMember,
 		onSuccess: invalidateMembers,
-		onError: (error) => {
-			toast.error(
-				error instanceof Error ? error.message : m.members_action_error(),
-			);
+		onError: () => {
+			toast.error(m.members_action_error());
 		},
 	});
 
 	const suspendMutation = useMutation({
 		mutationFn: suspendMember,
-		onSuccess: invalidateMembers,
-		onError: (error) => {
-			toast.error(
-				error instanceof Error ? error.message : m.members_action_error(),
-			);
+		onSuccess: async () => {
+			await invalidateMembers();
+			setSuspending(null);
+		},
+		onError: () => {
+			toast.error(m.members_action_error());
 		},
 	});
 
 	const pendingMembers = useMemo(
 		() => (members ?? []).filter((member) => member.status === "pending"),
 		[members],
+	);
+
+	// Whoever can approve them sees them in their own panel above.
+	const listed = useMemo(
+		() =>
+			(members ?? []).filter(
+				(member) => !canManageMembers || member.status !== "pending",
+			),
+		[members, canManageMembers],
 	);
 
 	const columns = useMemo<ColumnDef<Member>[]>(() => {
@@ -130,21 +144,15 @@ function MembersPage() {
 					/>
 				),
 				cell: ({ row }) => (
-					<MemberIdentity name={row.original.name} email={row.original.email} />
-				),
-			},
-			{
-				id: "status",
-				accessorKey: "status",
-				header: ({ column }) => (
-					<SortableHeader
-						label={m.members_table_status()}
-						sorted={column.getIsSorted()}
-						onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-					/>
-				),
-				cell: ({ row }) => (
-					<ParticipantStatusBadge status={row.original.status} />
+					<div className="flex flex-col items-start gap-1">
+						<MemberIdentity
+							name={row.original.name ?? m.deleted_account_name()}
+							email={row.original.email}
+						/>
+						{row.original.status === "active" ? null : (
+							<ParticipantStatusBadge status={row.original.status} />
+						)}
+					</div>
 				),
 			},
 			{
@@ -164,30 +172,42 @@ function MembersPage() {
 		if (canManageMembers) {
 			base.push({
 				id: "actions",
-				header: () => m.members_table_actions(),
+				header: () => (
+					<span className="sr-only">{m.members_table_actions()}</span>
+				),
 				enableSorting: false,
 				cell: ({ row }) => (
 					<div className="flex justify-end gap-2">
-						{row.original.status === "active" && (
+						{row.original.status === "suspended" && (
 							<Button
 								size="sm"
 								variant="outline"
-								disabled={suspendMutation.isPending}
-								onClick={() => suspendMutation.mutate(row.original.id)}
+								disabled={activateMutation.isPending}
+								onClick={() => activateMutation.mutate(row.original.id)}
 							>
-								{m.members_suspend_cta()}
+								{m.members_reactivate_cta()}
 							</Button>
 						)}
+						{row.original.status === "active" &&
+							row.original.userId !== session.user.id && (
+								<Button
+									size="sm"
+									variant="outline"
+									onClick={() => setSuspending(row.original)}
+								>
+									{m.members_suspend_cta()}
+								</Button>
+							)}
 					</div>
 				),
 			});
 		}
 
 		return base;
-	}, [canManageMembers, suspendMutation]);
+	}, [canManageMembers, session.user.id, activateMutation]);
 
 	const table = useReactTable({
-		data: members ?? [],
+		data: listed,
 		columns,
 		state: { sorting },
 		onSortingChange: setSorting,
@@ -196,82 +216,127 @@ function MembersPage() {
 	});
 
 	return (
-		<div className="flex flex-col gap-6">
-			<PageHeader as="h2" title={m.members_title()} />
+		<div className="flex flex-col gap-4">
+			<h2 className="sr-only">{m.members_title()}</h2>
 
-			{canManageMembers && <InviteLinkField tontineId={tontineId} />}
+			{canManageMembers && (
+				<Section title={m.overview_invite_title()}>
+					<InviteLinkField tontineId={tontineId} />
+				</Section>
+			)}
 
 			{canManageMembers && pendingMembers.length > 0 && (
-				<Card>
-					<CardHeader>
-						<CardTitle>{m.members_pending_section_title()}</CardTitle>
-						<CardDescription>
-							{m.members_pending_section_description()}
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="flex flex-col gap-2">
+				<Section title={m.members_pending_section_title()}>
+					<ul className="flex flex-col divide-y">
 						{pendingMembers.map((member) => (
-							<div
+							<li
 								key={member.id}
-								className="flex items-center justify-between rounded-lg border px-3 py-2"
+								className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
 							>
-								<MemberIdentity name={member.name} email={member.email} />
+								<MemberIdentity
+									name={member.name ?? m.deleted_account_name()}
+									email={member.email}
+								/>
 								<Button
 									size="sm"
+									variant="outline"
 									disabled={activateMutation.isPending}
 									onClick={() => activateMutation.mutate(member.id)}
 								>
 									{m.members_approve_cta()}
 								</Button>
-							</div>
+							</li>
 						))}
-					</CardContent>
-				</Card>
+					</ul>
+				</Section>
 			)}
 
-			{/* Previously this table had no pending branch at all: it rendered an
-			    empty <TableBody> until data arrived, then popped. */}
-			<QueryState
-				query={membersQuery}
-				isEmpty={(list) => list.length === 0}
-				skeleton={<TableSkeleton rows={5} cols={canManageMembers ? 4 : 3} />}
-				empty={<EmptyState icon={UsersIcon} title={m.members_empty_title()} />}
+			<Section title={m.members_title()}>
+				<QueryState
+					query={membersQuery}
+					isEmpty={(list) => list.length === 0}
+					skeleton={<TableSkeleton rows={5} cols={canManageMembers ? 3 : 2} />}
+					empty={<EmptyState title={m.members_empty_title()} />}
+				>
+					{() => (
+						<Table>
+							<TableHeader>
+								{table.getHeaderGroups().map((headerGroup) => (
+									<TableRow key={headerGroup.id}>
+										{headerGroup.headers.map((header) => (
+											<TableHead
+												key={header.id}
+												className={
+													WIDE_ONLY.has(header.id)
+														? "hidden sm:table-cell"
+														: undefined
+												}
+											>
+												{header.isPlaceholder
+													? null
+													: flexRender(
+															header.column.columnDef.header,
+															header.getContext(),
+														)}
+											</TableHead>
+										))}
+									</TableRow>
+								))}
+							</TableHeader>
+							<TableBody>
+								{table.getRowModel().rows.map((row) => (
+									<TableRow key={row.id}>
+										{row.getVisibleCells().map((cell) => (
+											<TableCell
+												key={cell.id}
+												className={
+													WIDE_ONLY.has(cell.column.id)
+														? "hidden sm:table-cell"
+														: undefined
+												}
+											>
+												{flexRender(
+													cell.column.columnDef.cell,
+													cell.getContext(),
+												)}
+											</TableCell>
+										))}
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					)}
+				</QueryState>
+			</Section>
+
+			<Dialog
+				open={suspending !== null}
+				onOpenChange={(open) => {
+					if (!open) setSuspending(null);
+				}}
 			>
-				{() => (
-					<Table>
-						<TableHeader>
-							{table.getHeaderGroups().map((headerGroup) => (
-								<TableRow key={headerGroup.id}>
-									{headerGroup.headers.map((header) => (
-										<TableHead key={header.id}>
-											{header.isPlaceholder
-												? null
-												: flexRender(
-														header.column.columnDef.header,
-														header.getContext(),
-													)}
-										</TableHead>
-									))}
-								</TableRow>
-							))}
-						</TableHeader>
-						<TableBody>
-							{table.getRowModel().rows.map((row) => (
-								<TableRow key={row.id}>
-									{row.getVisibleCells().map((cell) => (
-										<TableCell key={cell.id}>
-											{flexRender(
-												cell.column.columnDef.cell,
-												cell.getContext(),
-											)}
-										</TableCell>
-									))}
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				)}
-			</QueryState>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>
+							{m.members_suspend_title({ name: suspending?.name ?? "" })}
+						</DialogTitle>
+						<DialogDescription>
+							{m.members_suspend_consequence()}
+						</DialogDescription>
+					</DialogHeader>
+					<DialogFooter>
+						<Button
+							variant="destructive"
+							disabled={suspendMutation.isPending}
+							onClick={() =>
+								suspending && suspendMutation.mutate(suspending.id)
+							}
+						>
+							{m.members_suspend_cta()}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 		</div>
 	);
 }

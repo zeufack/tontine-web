@@ -28,7 +28,7 @@ export const TontineStatusBadge = createStatusBadge<TontineStatus>({
 
 export const ParticipantStatusBadge = createStatusBadge<ParticipantStatus>({
 	pending: { tone: "pending", label: m.member_status_pending },
-	active: { tone: "success", label: m.member_status_active },
+	active: { tone: "plain", label: m.member_status_active },
 	suspended: { tone: "danger", label: m.member_status_suspended },
 	withdrawn: { tone: "neutral", label: m.member_status_withdrawn },
 	completed: { tone: "info", label: m.member_status_completed },
@@ -36,7 +36,7 @@ export const ParticipantStatusBadge = createStatusBadge<ParticipantStatus>({
 
 export const ContributionStatusBadge = createStatusBadge<ContributionStatus>({
 	pending: { tone: "pending", label: m.contribution_status_pending },
-	validated: { tone: "success", label: m.contribution_status_validated },
+	validated: { tone: "plain", label: m.contribution_status_validated },
 	rejected: { tone: "danger", label: m.contribution_status_rejected },
 	failed: { tone: "danger", label: m.contribution_status_failed },
 	refunded: { tone: "neutral", label: m.contribution_status_refunded },
@@ -45,14 +45,14 @@ export const ContributionStatusBadge = createStatusBadge<ContributionStatus>({
 export const CycleStatusBadge = createStatusBadge<CycleStatus>({
 	pending: { tone: "neutral", label: m.cycle_status_pending },
 	active: { tone: "success", label: m.cycle_status_active },
-	completed: { tone: "info", label: m.cycle_status_completed },
+	completed: { tone: "plain", label: m.cycle_status_completed },
 	cancelled: { tone: "danger", label: m.cycle_status_cancelled },
 });
 
 export const TurnStatusBadge = createStatusBadge<TurnStatus>({
-	scheduled: { tone: "neutral", label: m.turn_status_scheduled },
-	in_progress: { tone: "pending", label: m.turn_status_in_progress },
-	completed: { tone: "success", label: m.turn_status_completed },
+	scheduled: { tone: "plain", label: m.turn_status_scheduled },
+	in_progress: { tone: "info", label: m.turn_status_in_progress },
+	completed: { tone: "plain", label: m.turn_status_completed },
 	skipped: { tone: "neutral", label: m.turn_status_skipped },
 	cancelled: { tone: "danger", label: m.turn_status_cancelled },
 	pending_auction: { tone: "neutral", label: m.turn_status_pending_auction },

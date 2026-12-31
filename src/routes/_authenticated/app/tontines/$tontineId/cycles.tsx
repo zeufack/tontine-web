@@ -1,44 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarClock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { PageHeader } from "#/components/layout/page-header.tsx";
 import { Section } from "#/components/layout/section.tsx";
 import {
 	NextStepButton,
 	OutstandingMoney,
 } from "#/components/tontine/cycle-actions.tsx";
-import {
-	BeneficiaryStatusBadge,
-	CycleStatusBadge,
-	TurnStatusBadge,
-} from "#/components/tontine/status-badges.tsx";
+import { CycleStatusBadge } from "#/components/tontine/status-badges.tsx";
 import { StrategyExplainer } from "#/components/tontine/strategy-explainer.tsx";
+import { TurnSchedule } from "#/components/tontine/turn-schedule.tsx";
 import { Amount } from "#/components/ui/amount.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "#/components/ui/card.tsx";
-import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
 } from "#/components/ui/dialog.tsx";
 import { EmptyState } from "#/components/ui/empty-state.tsx";
+import { ErrorState } from "#/components/ui/error-state.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Progress } from "#/components/ui/progress.tsx";
+import { Label } from "#/components/ui/label.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
-import { StatCard, StatGrid } from "#/components/ui/stat-card.tsx";
 import {
 	Table,
 	TableBody,
@@ -57,7 +44,7 @@ import {
 import { tontineQueries } from "#/features/tontines/api";
 import { TONTINE_PERMISSIONS } from "#/features/tontines/permissions";
 import { useTontineRole } from "#/features/tontines/use-tontine-role";
-import { formatDate } from "#/lib/format";
+import type { PayoutStrategy } from "#/lib/mock-data/schemas";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute(
@@ -73,11 +60,14 @@ function CyclesPage() {
 	const canManageCycles = has(TONTINE_PERMISSIONS.CYCLE_MANAGE);
 	const queryClient = useQueryClient();
 
-	const { data: tontine } = useQuery(tontineQueries.detail(tontineId));
-	const { data: currentCycle, isPending: isCurrentPending } = useQuery(
-		cycleQueries.current(tontineId),
-	);
-	const { data: cycleHistory } = useQuery(cycleQueries.history(tontineId));
+	const tontineQuery = useQuery(tontineQueries.detail(tontineId));
+	const currentQuery = useQuery(cycleQueries.current(tontineId));
+	const historyQuery = useQuery(cycleQueries.history(tontineId));
+	const outstandingQuery = useQuery(cycleQueries.outstanding(tontineId));
+	const queries = [tontineQuery, currentQuery, historyQuery, outstandingQuery];
+	const tontine = tontineQuery.data;
+	const currentCycle = currentQuery.data;
+	const cycleHistory = historyQuery.data;
 
 	async function invalidateCycles() {
 		await Promise.all([
@@ -96,14 +86,23 @@ function CyclesPage() {
 			await invalidateCycles();
 			toast.success(m.cycles_start_success());
 		},
-		onError: (error) => {
-			toast.error(
-				error instanceof Error ? error.message : m.cycles_start_error(),
-			);
+		onError: () => {
+			toast.error(m.cycles_start_error());
 		},
 	});
 
-	if (!tontine || isCurrentPending) {
+	if (queries.some(({ isError }) => isError)) {
+		return (
+			<ErrorState
+				onRetry={() => {
+					for (const query of queries) {
+						if (query.isError) void query.refetch();
+					}
+				}}
+			/>
+		);
+	}
+	if (!tontine || !currentCycle || !cycleHistory || !outstandingQuery.data) {
 		return (
 			<div className="flex flex-col gap-4">
 				<Skeleton className="h-24" />
@@ -112,48 +111,43 @@ function CyclesPage() {
 		);
 	}
 
-	const pendingCycle = cycleHistory?.find(
-		(cycle) => cycle.status === "pending",
+	const pendingCycle = cycleHistory.find((cycle) => cycle.status === "pending");
+
+	const pastCycles = cycleHistory.filter(
+		({ status }) => status === "completed" || status === "cancelled",
 	);
 
 	return (
-		<div className="flex flex-col gap-8">
-			<div className="flex flex-col gap-3">
-				<PageHeader as="h2" title={m.cycles_title()} />
-				<StrategyExplainer strategy={tontine.payoutStrategy} />
-			</div>
+		<div className="flex flex-col gap-4">
+			<h2 className="sr-only">{m.cycles_title()}</h2>
 
-			<OutstandingMoney tontineId={tontineId} currency={tontine.currency} />
-
-			{currentCycle?.cycle ? (
+			{currentCycle.cycle ? (
 				<CurrentCycleSection
 					tontineId={tontineId}
 					cycle={currentCycle.cycle}
 					turns={currentCycle.turns}
 					currency={tontine.currency}
+					strategy={tontine.payoutStrategy}
 				/>
 			) : pendingCycle ? (
-				<Card>
-					<CardHeader>
-						<CardTitle>
-							{m.cycles_pending_title({ number: pendingCycle.cycleNumber })}
-						</CardTitle>
-						<CardDescription>{m.cycles_pending_description()}</CardDescription>
-					</CardHeader>
+				<Section
+					title={m.cycles_pending_title({ number: pendingCycle.cycleNumber })}
+				>
+					<p className="text-sm text-muted-foreground">
+						{m.cycles_pending_description()}
+					</p>
 					{canManageCycles && (
-						<CardContent>
-							<Button
-								disabled={startMutation.isPending}
-								onClick={() => startMutation.mutate(pendingCycle.id)}
-							>
-								{m.cycles_start_cta()}
-							</Button>
-						</CardContent>
+						<Button
+							className="self-start"
+							disabled={startMutation.isPending}
+							onClick={() => startMutation.mutate(pendingCycle.id)}
+						>
+							{m.cycles_start_cta()}
+						</Button>
 					)}
-				</Card>
+				</Section>
 			) : (
 				<EmptyState
-					icon={CalendarClock}
 					title={m.cycles_no_active_cycle_title()}
 					description={m.cycles_no_active_cycle_description()}
 					action={
@@ -167,12 +161,10 @@ function CyclesPage() {
 				/>
 			)}
 
-			<Section separated title={m.cycles_history_title()}>
-				{!cycleHistory || cycleHistory.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
-						{m.cycles_history_empty()}
-					</p>
-				) : (
+			<OutstandingMoney tontineId={tontineId} currency={tontine.currency} />
+
+			{pastCycles.length > 0 && (
+				<Section title={m.cycles_history_title()}>
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -182,7 +174,7 @@ function CyclesPage() {
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{cycleHistory.map((historyCycle) => (
+							{pastCycles.map((historyCycle) => (
 								<TableRow key={historyCycle.id}>
 									<TableCell>{historyCycle.cycleNumber}</TableCell>
 									<TableCell>
@@ -198,8 +190,8 @@ function CyclesPage() {
 							))}
 						</TableBody>
 					</Table>
-				)}
-			</Section>
+				</Section>
+			)}
 		</div>
 	);
 }
@@ -223,10 +215,8 @@ function CreateCycleDialog({
 			setOpen(false);
 			toast.success(m.cycles_create_success());
 		},
-		onError: (error) => {
-			toast.error(
-				error instanceof Error ? error.message : m.cycles_create_error(),
-			);
+		onError: () => {
+			toast.error(m.cycles_create_error());
 		},
 	});
 
@@ -238,18 +228,21 @@ function CreateCycleDialog({
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>{m.cycles_create_dialog_title()}</DialogTitle>
-					<DialogDescription>
-						{m.cycles_create_dialog_description()}
-					</DialogDescription>
 				</DialogHeader>
-				<Input
-					type="date"
-					value={startDate}
-					onChange={(event) => setStartDate(event.target.value)}
-				/>
+				<div className="flex flex-col gap-2">
+					<Label htmlFor="cycle-start-date">
+						{m.cycles_start_date_label()}
+					</Label>
+					<Input
+						id="cycle-start-date"
+						type="date"
+						value={startDate}
+						onChange={(event) => setStartDate(event.target.value)}
+					/>
+				</div>
 				<DialogFooter>
 					<Button
-						disabled={createMutation.isPending}
+						disabled={!startDate || createMutation.isPending}
 						onClick={() => createMutation.mutate()}
 					>
 						{m.cycles_create_submit_cta()}
@@ -265,78 +258,28 @@ function CurrentCycleSection({
 	cycle,
 	turns,
 	currency,
+	strategy,
 }: {
 	tontineId: string;
 	cycle: Cycle;
 	turns: Turn[];
 	currency: string;
+	strategy: PayoutStrategy;
 }) {
-	const finished = turns.filter(
-		({ status }) => status === "completed" || status === "skipped",
-	).length;
-	const completion = turns.length
-		? Math.round((finished / turns.length) * 100)
-		: 0;
 	return (
-		<div className="flex flex-col gap-6">
-			<StatGrid className="sm:grid-cols-2 lg:grid-cols-2">
-				<StatCard
-					label={m.cycles_current_cycle_label({ number: cycle.cycleNumber })}
-					value={<CycleStatusBadge status={cycle.status} />}
+		<Section
+			title={m.cycles_current_cycle_label({ number: cycle.cycleNumber })}
+			actions={
+				<NextStepButton
+					tontineId={tontineId}
+					currency={currency}
+					cycle={cycle}
+					turns={turns}
 				/>
-				<StatCard
-					label={m.cycles_stats_completion_label()}
-					value={`${completion}%`}
-					hint={<Progress value={completion} />}
-				/>
-			</StatGrid>
-
-			<Section
-				title={m.cycles_schedule_title()}
-				actions={
-					<NextStepButton
-						tontineId={tontineId}
-						currency={currency}
-						cycle={cycle}
-						turns={turns}
-					/>
-				}
-			>
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead>{m.cycles_table_turn()}</TableHead>
-							<TableHead>{m.cycles_table_participant()}</TableHead>
-							<TableHead>{m.cycles_table_scheduled_date()}</TableHead>
-							<TableHead>{m.cycles_table_status()}</TableHead>
-							<TableHead>{m.cycles_table_contribution()}</TableHead>
-							<TableHead>{m.cycles_table_beneficiary_status()}</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{turns.map((turn) => (
-							<TableRow key={turn.id}>
-								<TableCell>{turn.turnNumber}</TableCell>
-								<TableCell>{turn.participantName ?? "—"}</TableCell>
-								<TableCell>{formatDate(turn.scheduledDate)}</TableCell>
-								<TableCell>
-									<TurnStatusBadge status={turn.status} />
-								</TableCell>
-								<TableCell>
-									<Amount value={turn.contributionAmount} currency={currency} />
-								</TableCell>
-								<TableCell>
-									{turn.beneficiaryStatus ? (
-										<BeneficiaryStatusBadge status={turn.beneficiaryStatus} />
-									) : (
-										"—"
-									)}
-								</TableCell>
-							</TableRow>
-						))}
-					</TableBody>
-				</Table>
-			</Section>
-		</div>
+			}
+		>
+			<StrategyExplainer strategy={strategy} />
+			<TurnSchedule turns={turns} currency={currency} />
+		</Section>
 	);
 }

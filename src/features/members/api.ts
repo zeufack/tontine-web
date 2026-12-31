@@ -7,13 +7,16 @@ import {
 	suspendParticipant as suspendParticipantOnBackend,
 } from "#/lib/backend-client/participants";
 import type { ParticipantStatus } from "#/lib/mock-data/schemas";
+import { isDeletedAccount, personName } from "#/lib/person-name";
 import { readSessionCookie } from "#/lib/session-cookie";
 
 export type { ParticipantStatus };
 
 export interface Member {
 	id: string;
-	name: string;
+	userId: string | null;
+	/** Null for a deleted account. */
+	name: string | null;
 	email: string;
 	status: ParticipantStatus;
 	joinedAt: string | null;
@@ -21,13 +24,12 @@ export interface Member {
 
 function toMember(participant: BackendParticipant): Member {
 	const user = participant.user;
-	const name = user
-		? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email
-		: "—";
+	const name = user ? personName(user) : null;
 	return {
 		id: participant.id,
+		userId: user?.id ?? null,
 		name,
-		email: user?.email ?? "",
+		email: user && !isDeletedAccount(user) ? user.email : "",
 		status: participant.status,
 		joinedAt: participant.joinedAt,
 	};

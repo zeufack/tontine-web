@@ -8,6 +8,7 @@ import {
 	fetchContributions,
 	validateContribution as validateContributionOnBackend,
 } from "#/lib/backend-client/contributions";
+import { personName } from "#/lib/person-name";
 import { readSessionCookie } from "#/lib/session-cookie";
 
 export type { ContributionMethod, ContributionStatus };
@@ -102,9 +103,7 @@ function toPendingContribution(
 	backendContribution: BackendContribution,
 ): PendingContribution {
 	const user = backendContribution.participant?.user;
-	const participantName = user
-		? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email
-		: "—";
+	const participantName = user ? (personName(user) ?? "—") : "—";
 	return {
 		id: backendContribution.id,
 		participantName,

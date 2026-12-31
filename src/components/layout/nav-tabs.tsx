@@ -35,10 +35,7 @@ function NavTabs({
 						<Link
 							to={to}
 							params={params}
-							className="-mb-px flex border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
-							activeProps={{
-								className: "border-primary text-primary hover:text-primary",
-							}}
+							className="-mb-px flex border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground data-[status=active]:border-brand data-[status=active]:text-foreground"
 						>
 							{label}
 						</Link>

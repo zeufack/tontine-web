@@ -54,7 +54,7 @@ Per PRD §9.1 (Web Client sitemap) — this is authoritative; the app currently 
     /auction                          — live bidding screen, active bidding-turn only [Phase 2]
     /settings                         — tontine settings, permission-gated fields (PATCH /tontines/:id)
   /app/profile                        — account settings (GET/PATCH /users/:id)
-  /app/notifications                  — preferences + notification center [center is Phase 2]
+  /app/notifications                  — preferences [not in the navigation until the backend sends notifications]
 ```
 
 **Permission-driven navigation, not URL-based admin routes** (PRD §9.1, verbatim principle): *"a participant without `member:manage` never sees the pending-approval queue or admin-only settings fields; the same route renders differently per viewer based on effective permissions... this avoids URL-based security theater — the backend already enforces permissions server-side; the frontend just hides controls the user can't use."* This is a deliberate correction from v0.1.
@@ -138,41 +138,43 @@ Participant list with status badges (`pending|active|suspended|withdrawn|complet
 - **Legible on low-end Android screens/browsers** — avoid tiny type, avoid relying on hover states.
 - **French typographic conventions** respected in copy.
 
-### 6.2 Visual direction: PayFit-inspired
+### 6.2 Visual direction
 
-Color system, typography, shape/elevation tokens — all **implemented** in `src/styles.css`, matching the values below exactly:
+Light grey page, white panels, one deep green panel per page, lime for the action to take. Values live in `src/styles.css`; this table says what each is for.
 
-| Token | Value (HSL) |
+| Token | Use |
 |---|---|
-| `--primary` | `230 65% 52%` (indigo-blue) |
-| `--secondary` | `174 55% 45%` (soft teal) |
-| `--warm-accent` | `20 85% 60%` (coral) |
-| `--success` | `152 55% 40%` |
-| `--warning` | `38 92% 50%` |
-| `--destructive` | `0 70% 50%` |
-| `--radius` | `0.75rem` |
+| `--background` | The page and the sidebar |
+| `--card` | Panels, inputs, the active sidebar item |
+| `--primary` (lime) | Primary button, finished turns, progress on green. **A fill only**: lime text or thin lines on white can't be read |
+| `--brand` (deep green) | The main panel, links, selected controls, focus |
+| `--brand-raised`, `--brand-muted` | Shapes and secondary text on the deep green |
+| `--secondary` (pale lime) | Avatars, selected cards, neutral notices |
+| `--success`, `--warning`, `--destructive` | Status only, dark enough to read as small text |
 
-Font: Inter. Tabular figures for money amounts. Type scale (implemented in `styles.css`'s `@theme` block): **12 / 14 / 16 / 20 / 25 / 31 / 39px**. Elevation tokens `--shadow-soft` and `--shadow-soft-lg` are also defined there. Full rationale unchanged from v0.1 — see git history if needed.
+Font: Figtree, with tabular figures for money. Type scale: 12 / 14 / 16 / 20 / 25 / 31 / 39px.
 
-> **Dark mode.** `styles.css` ships a complete `.dark` block, but **nothing ever adds the class** — there is no toggle and no `prefers-color-scheme` wiring, so it is currently unreachable. Its palette is also stock shadcn zinc rather than derived from the brand colours above. Treat dark mode as *not yet designed*; wiring it up is a deliberate future project, not a switch to flip.
+**The turn ring** (`TurnRing`) is the signature: the logo's circle of members, showing who has received the pot, whose turn it is and who is next. It is decorative, so the page must give the same information as text. Initials disappear above 12 members and where the ring is small.
+
+> **Dark mode.** `styles.css` ships a `.dark` block, but nothing ever adds the class and it doesn't match this palette. Treat dark mode as not designed yet.
 
 ### 6.3 Usage rules
 
-Tokens alone didn't produce consistency — these are the rules that do.
-
-- **Colour roles.** `--primary` = identity + the single primary action (brand panel, active nav, primary button, focus ring, links); it **never encodes status**. `--secondary` = supporting accent, never a button beside a primary CTA. `--warm-accent` = "you need to act", never destructive and never warning. `success`/`warning`/`destructive` are semantic only.
-- **Money is never colour-coded.** An amount renders in `--foreground`; its state lives in the adjacent badge. Green amounts would imply "confirmed money", which is a trust lie in a manually-validated tontine with no payment gateway. All money goes through `Amount`.
-- **Three elevation levels.** L0 flat (tables, row lists) separated by `--border` hairlines; L1 = `shadow-soft + border + rounded-xl`, which is `Card`'s default; L2 = `shadow-soft-lg`, only for things floating over the page. Stock Tailwind `shadow-sm/md/lg/xl` are banned. No nested cards.
-- **Spacing.** Page padding is `px-4 py-6 sm:px-6 lg:px-8 lg:py-8`, not a flat `p-8` (too much of a 360px screen). Vertical rhythm is always flex-gap, never margin: `gap-8` between page sections, `gap-4` within one, `gap-2` for label↔value.
-- **Card vs plain.** A Card is a bounded unit worth screenshotting on its own. A page's primary table is *not* in a Card — the wrapper eats horizontal room on a phone and adds a second scroll edge beside the table's own `overflow-x-auto`.
-- **Headings.** Exactly one `<h1>` per rendered page, always via `PageHeader`. In the `/app/tontines/:id` subtree the **shell** owns the `<h1>` (the tontine's name) and tab leaves drop to `<h2>`. Size binds to level, not to page.
-- **Loading and loaded states share one wrapper element** — that's what makes load-time layout jump structurally impossible rather than a bug fixed once per page.
+- **One deep green panel per page**, for where the tontine stands and what to do next. Everything else is a white panel.
+- **Money is never colour-coded.** An amount uses the text colour; its state is in the badge beside it. Green amounts would suggest confirmed money, and payments here are checked by hand. All money goes through `Amount`.
+- **Badges mark exceptions.** An active tontine has no badge; a draft or paused one does. Expected states in a table (scheduled, completed, approved) use the `plain` tone, which is just text.
+- **Panels.** `Section` is the standard titled panel, tables included. Never nest panels. `shadow-soft` for panels, `shadow-soft-lg` only for things floating over the page.
+- **Tables on a phone** hide secondary columns and show them under the name, so an action never needs sideways scrolling.
+- **Spacing.** Page padding is `px-4 py-6 sm:px-6 lg:px-8 lg:py-8`; `gap-4` between panels. Always flex or grid gap, never margins.
+- **Headings.** One `<h1>` per page, through `PageHeader`. Under `/app/tontines/:id` the shell owns it (the tontine's name) and each tab has a visually hidden `<h2>`, as the tab already names the page.
+- **Active links** are styled with `data-[status=active]:`. Class names merged through `activeProps` don't reliably win over the base ones.
+- **Loading and loaded states share one wrapper element**, so the layout can't jump.
 
 **Component status.** Primitives in `src/components/ui/`: Alert, Amount, Avatar, Badge, Button, Card, Checkbox, Dialog, DropdownMenu, EmptyState, ErrorState, Form, Input, Label, Progress, QueryState, RadioGroup (+ card variant), Select, Separator, Skeleton, StatCard, StatusBadge, Switch, Table, TableSkeleton, Tabs, Textarea, Toast (`sonner`), Stepper.
 
 Layout in `src/components/layout/`: `AppShell` (sidebar desktop / bottom tabs mobile, shared by the member app and Back Office), `AuthLayout`, `PageContainer`, `PageHeader`, `Section`, `NavTabs`, `nav-items.ts`.
 
-Domain components in `src/components/tontine/`: `ContributionMethodPicker`, `StrategyExplainer`, `MemberIdentity`, and `status-badges.tsx` — which declares every status→badge mapping in one place via `createStatusBadge`, so the same conceptual state can't pick a different colour per screen.
+Domain components in `src/components/tontine/`: `TurnRing`, `HeroPanel`, `CurrentTurnPanel`, `TurnSchedule`, `TontineCard`, `MyPayments`, `ContributionMethodPicker`, `StrategyExplainer`, `MemberIdentity`, and `status-badges.tsx` — which declares every status→badge mapping in one place via `createStatusBadge`, so the same conceptual state can't pick a different colour per screen.
 
 > `QueryState` takes a whole `UseQueryResult` rather than a `data`/`isPending` pair specifically so `isError` cannot be forgotten. Prefer it over hand-rolled branches — DESIGN.md §1's "never silently fail" made structural.
 

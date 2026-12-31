@@ -77,21 +77,9 @@ describe("AppShell navigation", () => {
 
 		for (const item of USER_NAV_ITEMS) {
 			await waitFor(() => {
-				// The sidebar always uses the full label; the bottom bar uses the
-				// short one where a nav item defines it, so an item with a short
-				// label contributes two links under two different names.
-				if (item.shortLabel) {
-					expect(
-						screen.getAllByRole("link", { name: item.label() }),
-					).toHaveLength(1);
-					expect(
-						screen.getAllByRole("link", { name: item.shortLabel() }),
-					).toHaveLength(1);
-				} else {
-					expect(
-						screen.getAllByRole("link", { name: item.label() }),
-					).toHaveLength(2);
-				}
+				expect(
+					screen.getAllByRole("link", { name: item.label() }),
+				).toHaveLength(2);
 			});
 		}
 	});

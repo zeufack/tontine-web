@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Turn, TurnStatus } from "./api";
-import { nextStep } from "./next-step";
+import { currentTurn, nextStep } from "./next-step";
 
 const turns = (...statuses: TurnStatus[]) =>
 	statuses.map((status, index) => ({ status, turnNumber: index + 1 }) as Turn);
@@ -21,4 +21,12 @@ it.each([
 it("offers nothing while an auction decides the turn", () => {
 	expect(nextStep(turns("completed", "auction_open"))).toBeNull();
 	expect(nextStep([])).toBeNull();
+});
+
+it("shows the turn under way, or the next one between two turns", () => {
+	const current = (...statuses: TurnStatus[]) =>
+		currentTurn(turns(...statuses))?.turnNumber;
+	expect(current("completed", "in_progress", "scheduled")).toBe(2);
+	expect(current("completed", "skipped", "scheduled")).toBe(3);
+	expect(current("completed", "completed")).toBeUndefined();
 });
