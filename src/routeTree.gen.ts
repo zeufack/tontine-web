@@ -24,6 +24,7 @@ import { Route as AuthenticatedAppProfileRouteImport } from './routes/_authentic
 import { Route as AuthenticatedPlatformStaffAdminIndexRouteImport } from './routes/_authenticated/_platformStaff/admin/index'
 import { Route as AuthenticatedPlatformStaffAdminTontinesRouteImport } from './routes/_authenticated/_platformStaff/admin/tontines'
 import { Route as AuthenticatedPlatformStaffAdminUsersRouteImport } from './routes/_authenticated/_platformStaff/admin/users'
+import { Route as AuthenticatedAppJoinTontineIdRouteImport } from './routes/_authenticated/app/join.$tontineId'
 import { Route as AuthenticatedAppTontinesTontineIdRouteImport } from './routes/_authenticated/app/tontines/$tontineId'
 import { Route as AuthenticatedAppTontinesNewRouteImport } from './routes/_authenticated/app/tontines/new'
 import { Route as AuthenticatedAppTontinesTontineIdAdminRouteImport } from './routes/_authenticated/app/tontines/$tontineId/_admin'
@@ -126,6 +127,12 @@ const AuthenticatedPlatformStaffAdminUsersRoute =
       (d) => d.Route,
     ),
   )
+const AuthenticatedAppJoinTontineIdRoute =
+  AuthenticatedAppJoinTontineIdRouteImport.update({
+    id: '/join/$tontineId',
+    path: '/join/$tontineId',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppTontinesTontineIdRoute =
   AuthenticatedAppTontinesTontineIdRouteImport.update({
     id: '/tontines/$tontineId',
@@ -193,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/app/profile': typeof AuthenticatedAppProfileRoute
   '/admin/tontines': typeof AuthenticatedPlatformStaffAdminTontinesRoute
   '/admin/users': typeof AuthenticatedPlatformStaffAdminUsersRoute
+  '/app/join/$tontineId': typeof AuthenticatedAppJoinTontineIdRoute
   '/app/tontines/$tontineId': typeof AuthenticatedAppTontinesTontineIdRouteWithChildren
   '/app/tontines/new': typeof AuthenticatedAppTontinesNewRoute
   '/admin/': typeof AuthenticatedPlatformStaffAdminIndexRoute
@@ -216,6 +224,7 @@ export interface FileRoutesByTo {
   '/app/profile': typeof AuthenticatedAppProfileRoute
   '/admin/tontines': typeof AuthenticatedPlatformStaffAdminTontinesRoute
   '/admin/users': typeof AuthenticatedPlatformStaffAdminUsersRoute
+  '/app/join/$tontineId': typeof AuthenticatedAppJoinTontineIdRoute
   '/app/tontines/$tontineId': typeof AuthenticatedAppTontinesTontineIdRouteWithChildren
   '/app/tontines/new': typeof AuthenticatedAppTontinesNewRoute
   '/admin': typeof AuthenticatedPlatformStaffAdminIndexRoute
@@ -242,6 +251,7 @@ export interface FileRoutesById {
   '/_authenticated/app/profile': typeof AuthenticatedAppProfileRoute
   '/_authenticated/_platformStaff/admin/tontines': typeof AuthenticatedPlatformStaffAdminTontinesRoute
   '/_authenticated/_platformStaff/admin/users': typeof AuthenticatedPlatformStaffAdminUsersRoute
+  '/_authenticated/app/join/$tontineId': typeof AuthenticatedAppJoinTontineIdRoute
   '/_authenticated/app/tontines/$tontineId': typeof AuthenticatedAppTontinesTontineIdRouteWithChildren
   '/_authenticated/app/tontines/new': typeof AuthenticatedAppTontinesNewRoute
   '/_authenticated/_platformStaff/admin/': typeof AuthenticatedPlatformStaffAdminIndexRoute
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/app/profile'
     | '/admin/tontines'
     | '/admin/users'
+    | '/app/join/$tontineId'
     | '/app/tontines/$tontineId'
     | '/app/tontines/new'
     | '/admin/'
@@ -291,6 +302,7 @@ export interface FileRouteTypes {
     | '/app/profile'
     | '/admin/tontines'
     | '/admin/users'
+    | '/app/join/$tontineId'
     | '/app/tontines/$tontineId'
     | '/app/tontines/new'
     | '/admin'
@@ -316,6 +328,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/profile'
     | '/_authenticated/_platformStaff/admin/tontines'
     | '/_authenticated/_platformStaff/admin/users'
+    | '/_authenticated/app/join/$tontineId'
     | '/_authenticated/app/tontines/$tontineId'
     | '/_authenticated/app/tontines/new'
     | '/_authenticated/_platformStaff/admin/'
@@ -444,6 +457,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users'
       preLoaderRoute: typeof AuthenticatedPlatformStaffAdminUsersRouteImport
       parentRoute: typeof AuthenticatedPlatformStaffRoute
+    }
+    '/_authenticated/app/join/$tontineId': {
+      id: '/_authenticated/app/join/$tontineId'
+      path: '/join/$tontineId'
+      fullPath: '/app/join/$tontineId'
+      preLoaderRoute: typeof AuthenticatedAppJoinTontineIdRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/app/tontines/$tontineId': {
       id: '/_authenticated/app/tontines/$tontineId'
@@ -581,6 +601,7 @@ interface AuthenticatedAppRouteChildren {
   AuthenticatedAppHomeRoute: typeof AuthenticatedAppHomeRoute
   AuthenticatedAppNotificationsRoute: typeof AuthenticatedAppNotificationsRoute
   AuthenticatedAppProfileRoute: typeof AuthenticatedAppProfileRoute
+  AuthenticatedAppJoinTontineIdRoute: typeof AuthenticatedAppJoinTontineIdRoute
   AuthenticatedAppTontinesTontineIdRoute: typeof AuthenticatedAppTontinesTontineIdRouteWithChildren
   AuthenticatedAppTontinesNewRoute: typeof AuthenticatedAppTontinesNewRoute
 }
@@ -589,6 +610,7 @@ const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
   AuthenticatedAppHomeRoute: AuthenticatedAppHomeRoute,
   AuthenticatedAppNotificationsRoute: AuthenticatedAppNotificationsRoute,
   AuthenticatedAppProfileRoute: AuthenticatedAppProfileRoute,
+  AuthenticatedAppJoinTontineIdRoute: AuthenticatedAppJoinTontineIdRoute,
   AuthenticatedAppTontinesTontineIdRoute:
     AuthenticatedAppTontinesTontineIdRouteWithChildren,
   AuthenticatedAppTontinesNewRoute: AuthenticatedAppTontinesNewRoute,

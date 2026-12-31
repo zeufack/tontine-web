@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "#/components/layout/page-header.tsx";
+import { InviteLinkField } from "#/components/tontine/invite-link-field.tsx";
 import { Amount } from "#/components/ui/amount.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ErrorState } from "#/components/ui/error-state.tsx";
@@ -34,6 +35,7 @@ function OverviewPage() {
 	const queryClient = useQueryClient();
 	const { has } = useTontineRole();
 	const canManageCycles = has(TONTINE_PERMISSIONS.CYCLE_MANAGE);
+	const canInvite = has(TONTINE_PERMISSIONS.MEMBER_MANAGE);
 
 	useEffect(() => {
 		if (unauthorized) {
@@ -110,6 +112,10 @@ function OverviewPage() {
 					) : null
 				}
 			/>
+
+			{tontine?.status === "draft" && canInvite && (
+				<InviteLinkField tontineId={tontineId} />
+			)}
 
 			<StatGrid>
 				<StatCard

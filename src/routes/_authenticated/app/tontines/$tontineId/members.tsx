@@ -13,6 +13,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "#/components/layout/page-header.tsx";
+import { InviteLinkField } from "#/components/tontine/invite-link-field.tsx";
 import { MemberIdentity } from "#/components/tontine/member-identity.tsx";
 import { ParticipantStatusBadge } from "#/components/tontine/status-badges.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -198,6 +199,8 @@ function MembersPage() {
 		<div className="flex flex-col gap-6">
 			<PageHeader as="h2" title={m.members_title()} />
 
+			{canManageMembers && <InviteLinkField tontineId={tontineId} />}
+
 			{canManageMembers && pendingMembers.length > 0 && (
 				<Card>
 					<CardHeader>
@@ -232,13 +235,7 @@ function MembersPage() {
 				query={membersQuery}
 				isEmpty={(list) => list.length === 0}
 				skeleton={<TableSkeleton rows={5} cols={canManageMembers ? 4 : 3} />}
-				empty={
-					<EmptyState
-						icon={UsersIcon}
-						title={m.members_empty_title()}
-						description={m.members_empty_description()}
-					/>
-				}
+				empty={<EmptyState icon={UsersIcon} title={m.members_empty_title()} />}
 			>
 				{() => (
 					<Table>

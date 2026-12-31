@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -56,9 +56,6 @@ const wizardSchema = z.object({
 	endDate: z.string().optional(),
 	goalAmount: z.coerce.number<string | number>().positive().optional(),
 	payoutStrategy: payoutStrategySchema,
-	invites: z.array(
-		z.object({ email: z.string().email(m.validation_invalid_email()) }),
-	),
 });
 
 // Number inputs hold text until the schema converts it on submit.
@@ -77,7 +74,6 @@ const STEP_FIELDS: Array<Array<keyof WizardValues>> = [
 		"goalAmount",
 	],
 	["payoutStrategy"],
-	["invites"],
 	[],
 ];
 
@@ -96,13 +92,7 @@ function NewTontinePage() {
 			durationType: "fixed_cycles",
 			cycleCount: 12,
 			payoutStrategy: "rotating",
-			invites: [{ email: "" }],
 		},
-	});
-
-	const { fields, append, remove } = useFieldArray({
-		control: form.control,
-		name: "invites",
 	});
 
 	const createMutation = useMutation({
@@ -116,7 +106,7 @@ function NewTontinePage() {
 		},
 		onError: (error) => {
 			// Without this the submit button simply re-enabled and nothing else
-			// happened — a silent failure at the very end of a four-step wizard.
+			// happened — a silent failure at the very end of a multi-step wizard.
 			toast.error(
 				error instanceof Error ? error.message : m.wizard_create_error(),
 			);
@@ -126,12 +116,10 @@ function NewTontinePage() {
 	const steps = [
 		m.wizard_step_basics(),
 		m.wizard_step_strategy(),
-		m.wizard_step_invite(),
 		m.wizard_step_review(),
 	];
 
 	const durationType = form.watch("durationType");
-	const invites = form.watch("invites");
 
 	async function goNext() {
 		const valid = await form.trigger(STEP_FIELDS[step]);
@@ -362,16 +350,13 @@ function NewTontinePage() {
 											<RadioGroup
 												value={field.value}
 												onValueChange={field.onChange}
-												className="grid-cols-1 gap-3 sm:grid-cols-3"
+												className="grid-cols-1 gap-3 sm:grid-cols-2"
 											>
 												<RadioGroupCardItem value="rotating">
 													<StrategyExplainer strategy="rotating" />
 												</RadioGroupCardItem>
 												<RadioGroupCardItem value="lottery">
 													<StrategyExplainer strategy="lottery" />
-												</RadioGroupCardItem>
-												<RadioGroupCardItem value="bidding">
-													<StrategyExplainer strategy="bidding" />
 												</RadioGroupCardItem>
 											</RadioGroup>
 										</FormControl>
@@ -383,53 +368,6 @@ function NewTontinePage() {
 					)}
 
 					{step === 2 && (
-						<div className="flex flex-col gap-4">
-							<div>
-								<h2 className="text-lg font-semibold">
-									{m.wizard_invite_step_title()}
-								</h2>
-								<p className="text-sm text-muted-foreground">
-									{m.wizard_invite_step_description()}
-								</p>
-							</div>
-							{fields.map((fieldItem, index) => (
-								<div key={fieldItem.id} className="flex items-end gap-2">
-									<FormField
-										control={form.control}
-										name={`invites.${index}.email`}
-										render={({ field }) => (
-											<FormItem className="flex-1">
-												<FormLabel>{m.wizard_invite_email_label()}</FormLabel>
-												<FormControl>
-													<Input type="email" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onClick={() => remove(index)}
-									>
-										{m.wizard_invite_remove_cta()}
-									</Button>
-								</div>
-							))}
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								className="self-start"
-								onClick={() => append({ email: "" })}
-							>
-								{m.wizard_invite_add_cta()}
-							</Button>
-						</div>
-					)}
-
-					{step === 3 && (
 						<div className="flex flex-col gap-4">
 							<h2 className="text-lg font-semibold">
 								{m.wizard_review_step_title()}
@@ -453,24 +391,6 @@ function NewTontinePage() {
 								<StrategyExplainer
 									strategy={form.getValues("payoutStrategy")}
 								/>
-							</div>
-							<div>
-								<h3 className="text-sm font-semibold text-muted-foreground">
-									{m.wizard_review_invites_heading()}
-								</h3>
-								{invites.filter((invite) => invite.email).length === 0 ? (
-									<p className="text-sm text-muted-foreground">
-										{m.wizard_review_no_invites()}
-									</p>
-								) : (
-									<ul className="list-disc pl-5 text-sm">
-										{invites
-											.filter((invite) => invite.email)
-											.map((invite) => (
-												<li key={invite.email}>{invite.email}</li>
-											))}
-									</ul>
-								)}
 							</div>
 						</div>
 					)}

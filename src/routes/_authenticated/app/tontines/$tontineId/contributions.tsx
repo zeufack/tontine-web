@@ -11,9 +11,10 @@ import {
 	CONTRIBUTION_METHOD_LABEL,
 	ContributionMethodPicker,
 } from "#/components/tontine/contribution-method-picker.tsx";
+import { MoneyList, MoneyListItem } from "#/components/tontine/money-list.tsx";
 import { ContributionStatusBadge } from "#/components/tontine/status-badges.tsx";
-import { Alert } from "#/components/ui/alert.tsx";
 import { Amount } from "#/components/ui/amount.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
@@ -22,7 +23,6 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger,
 } from "#/components/ui/dialog.tsx";
 import {
 	Form,
@@ -48,6 +48,7 @@ import {
 	recordContribution,
 	rejectContribution,
 } from "#/features/contributions/api";
+import { cycleQueries, type Outstanding } from "#/features/cycles/api";
 import { tontineQueries } from "#/features/tontines/api";
 import { TONTINE_PERMISSIONS } from "#/features/tontines/permissions";
 import { useTontineRole } from "#/features/tontines/use-tontine-role";
@@ -70,35 +71,33 @@ const recordFormSchema = z.object({
 type RecordFormInput = z.input<typeof recordFormSchema>;
 type RecordFormValues = z.output<typeof recordFormSchema>;
 
+type Payment = Outstanding["payments"][number];
+
 function ContributionsPage() {
 	const { tontineId } = Route.useParams();
 	const { has } = useTontineRole();
 	const canValidate = has(TONTINE_PERMISSIONS.FUNDS_DISTRIBUTE);
 	const queryClient = useQueryClient();
+	const { session } = Route.useRouteContext();
+	const [paying, setPaying] = useState<Payment | null>(null);
 	const [dialogOpen, setDialogOpen] = useState(false);
 
 	const { data: tontine } = useQuery(tontineQueries.detail(tontineId));
-	const { data: target } = useQuery(contributionQueries.target(tontineId));
+	const { data: outstanding } = useQuery(cycleQueries.outstanding(tontineId));
+	const myPayments = outstanding?.payments.filter(
+		(payment) => payment.userId === session.user.id,
+	);
 	const { data: myContributions } = useQuery(
 		contributionQueries.mine(tontineId),
 	);
 
 	const form = useForm<RecordFormInput, unknown, RecordFormValues>({
 		resolver: zodResolver(recordFormSchema),
-		values: target
-			? { method: "mobile_money", amount: target.contributionAmount, notes: "" }
-			: undefined,
+		values: { method: "mobile_money", amount: paying?.amount ?? 0, notes: "" },
 	});
 
 	async function invalidateContributionQueries() {
-		await Promise.all([
-			queryClient.invalidateQueries({
-				queryKey: ["tontine", tontineId, "contributions"],
-			}),
-			queryClient.invalidateQueries({
-				queryKey: ["tontine", tontineId, "cycle"],
-			}),
-		]);
+		await queryClient.invalidateQueries({ queryKey: ["tontine", tontineId] });
 	}
 
 	const recordMutation = useMutation({
@@ -117,10 +116,10 @@ function ContributionsPage() {
 	});
 
 	function onSubmit(values: RecordFormValues) {
-		if (!target) return;
+		if (!paying) return;
 		recordMutation.mutate({
-			turnId: target.turnId,
-			participantId: target.participantId,
+			turnId: paying.turnId,
+			participantId: paying.participantId,
 			amount: values.amount,
 			method: values.method,
 			notes: values.notes || undefined,
@@ -128,85 +127,115 @@ function ContributionsPage() {
 	}
 
 	const currency = tontine?.currency ?? "XAF";
-	const canRecord = !!target && !target.alreadySubmitted;
 
 	return (
 		<div className="flex flex-col gap-8">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<PageHeader as="h2" title={m.contributions_title()} />
-				{canRecord && (
-					<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-						<DialogTrigger asChild>
-							<Button size="sm">{m.contributions_record_cta()}</Button>
-						</DialogTrigger>
-						<DialogContent>
-							<DialogHeader>
-								<DialogTitle>{m.contributions_dialog_title()}</DialogTitle>
-							</DialogHeader>
-							<Form {...form}>
-								<form
-									onSubmit={form.handleSubmit(onSubmit)}
-									className="flex flex-col gap-4"
-								>
-									<FormField
-										control={form.control}
-										name="method"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>{m.contributions_method_label()}</FormLabel>
-												<FormControl>
-													<ContributionMethodPicker
-														value={field.value}
-														onChange={field.onChange}
-													/>
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<FormField
-										control={form.control}
-										name="amount"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>{m.contributions_amount_label()}</FormLabel>
-												<FormControl>
-													<Input type="number" min="0" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<FormField
-										control={form.control}
-										name="notes"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>{m.contributions_notes_label()}</FormLabel>
-												<FormControl>
-													<Input {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<DialogFooter>
-										<Button type="submit" disabled={recordMutation.isPending}>
-											{m.contributions_submit_cta()}
-										</Button>
-									</DialogFooter>
-								</form>
-							</Form>
-						</DialogContent>
-					</Dialog>
-				)}
-			</div>
+			<PageHeader as="h2" title={m.contributions_title()} />
 
-			{target?.alreadySubmitted && (
-				<Alert role="status" variant="info">
-					{m.contributions_already_submitted()}
-				</Alert>
+			{myPayments && myPayments.length > 0 && (
+				<Section title={m.contributions_due_title()}>
+					<MoneyList>
+						{myPayments.map((payment) => (
+							<MoneyListItem
+								key={payment.turnId}
+								title={
+									<span className="flex flex-wrap items-center gap-2">
+										{m.turn_of_cycle({
+											turn: payment.turnNumber,
+											cycle: payment.cycleNumber,
+										})}
+										{payment.overdue && (
+											<Badge variant="warning">
+												{m.contributions_overdue_badge()}
+											</Badge>
+										)}
+									</span>
+								}
+								detail={
+									payment.submitted && m.contributions_awaiting_approval()
+								}
+								amount={payment.amount}
+								currency={currency}
+								action={
+									!payment.submitted && (
+										<Button
+											size="sm"
+											onClick={() => {
+												setPaying(payment);
+												setDialogOpen(true);
+											}}
+										>
+											{m.contributions_record_cta()}
+										</Button>
+									)
+								}
+							/>
+						))}
+					</MoneyList>
+				</Section>
 			)}
+
+			<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>{m.contributions_dialog_title()}</DialogTitle>
+					</DialogHeader>
+					<Form {...form}>
+						<form
+							onSubmit={form.handleSubmit(onSubmit)}
+							className="flex flex-col gap-4"
+						>
+							<FormField
+								control={form.control}
+								name="method"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>{m.contributions_method_label()}</FormLabel>
+										<FormControl>
+											<ContributionMethodPicker
+												value={field.value}
+												onChange={field.onChange}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="amount"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>{m.contributions_amount_label()}</FormLabel>
+										<FormControl>
+											<Input type="number" min="0" {...field} />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="notes"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>{m.contributions_notes_label()}</FormLabel>
+										<FormControl>
+											<Input {...field} />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<DialogFooter>
+								<Button type="submit" disabled={recordMutation.isPending}>
+									{m.contributions_submit_cta()}
+								</Button>
+							</DialogFooter>
+						</form>
+					</Form>
+				</DialogContent>
+			</Dialog>
 
 			<Section title={m.contributions_history_title()}>
 				{!myContributions || myContributions.length === 0 ? (
