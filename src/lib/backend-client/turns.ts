@@ -44,6 +44,9 @@ export const backendTurnSchema = z.object({
 	actualDate: z.string().nullable(),
 	status: turnStatusSchema,
 	contributionAmount: z.coerce.number(),
+	// An auction winner's bid, shared out: what everyone else pays less.
+	discountPerMember: z.coerce.number().default(0),
+	participantId: z.string().nullish(),
 	payoutAmount: z.coerce.number().nullable(),
 	participant: backendTurnParticipantSchema.nullish(),
 	beneficiary: backendTurnBeneficiarySchema.nullish(),
