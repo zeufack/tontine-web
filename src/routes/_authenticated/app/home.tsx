@@ -29,6 +29,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { QueryState } from "#/components/ui/query-state.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { joinTontine, tontineQueries } from "#/features/tontines/api";
+import { tontineIdFromInvite } from "#/features/tontines/invite-link";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_authenticated/app/home")({
@@ -64,7 +65,7 @@ function DashboardPage() {
 				title={m.dashboard_title()}
 				actions={
 					<>
-						<JoinByIdDialog />
+						<JoinDialog />
 						<Button asChild>
 							<Link to="/app/tontines/new">{m.dashboard_empty_cta()}</Link>
 						</Button>
@@ -135,30 +136,24 @@ function DashboardPage() {
 
 const TONTINE_GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
 
-/**
- * The only real way today to join a non-public tontine: there's no
- * invitation-code lookup endpoint on the backend (the `invitationCode`
- * field is write-only, set at creation) — `POST /tontines/join` takes the
- * tontine's real id directly, so that's what a private-tontine invite has
- * to share.
- */
-function JoinByIdDialog() {
+function JoinDialog() {
 	const [open, setOpen] = useState(false);
-	const [tontineId, setTontineId] = useState("");
+	const [invite, setInvite] = useState("");
+	const tontineId = tontineIdFromInvite(invite);
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 
 	const joinMutation = useMutation({
-		mutationFn: () => joinTontine(tontineId.trim()),
-		onSuccess: async (result) => {
+		mutationFn: joinTontine,
+		onSuccess: async (result, joinedId) => {
 			await queryClient.invalidateQueries({ queryKey: ["tontines", "mine"] });
 			setOpen(false);
-			setTontineId("");
+			setInvite("");
 			if (result.status === "active") {
 				toast.success(m.join_success_active_generic());
 				await navigate({
 					to: "/app/tontines/$tontineId/overview",
-					params: { tontineId: result.id },
+					params: { tontineId: joinedId },
 				});
 			} else {
 				toast.success(m.join_success_pending());
@@ -182,14 +177,14 @@ function JoinByIdDialog() {
 					</DialogDescription>
 				</DialogHeader>
 				<Input
-					value={tontineId}
-					onChange={(event) => setTontineId(event.target.value)}
+					value={invite}
+					onChange={(event) => setInvite(event.target.value)}
 					placeholder={m.join_by_id_label()}
 				/>
 				<DialogFooter>
 					<Button
-						disabled={!tontineId.trim() || joinMutation.isPending}
-						onClick={() => joinMutation.mutate()}
+						disabled={!tontineId || joinMutation.isPending}
+						onClick={() => tontineId && joinMutation.mutate(tontineId)}
 					>
 						{m.join_by_id_submit_cta()}
 					</Button>

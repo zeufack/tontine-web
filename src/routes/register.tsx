@@ -17,14 +17,21 @@ import {
 } from "#/components/ui/form.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { getRegisterErrorMessage } from "#/lib/auth-error-message";
+import { sanitizeRedirect } from "#/lib/sanitize-redirect";
 import { registerAction } from "#/lib/session-actions";
 import { m } from "#/paraglide/messages";
 
-export const Route = createFileRoute("/register")({ component: RegisterPage });
+export const Route = createFileRoute("/register")({
+	// Optional, so that plain links to /register don't have to pass it.
+	validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
+		search.redirect ? { redirect: sanitizeRedirect(search.redirect) } : {},
+	component: RegisterPage,
+});
 
 const MIN_PASSWORD_LENGTH = 12;
 
 function RegisterPage() {
+	const { redirect = "/app/home" } = Route.useSearch();
 	const navigate = useNavigate();
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -77,10 +84,10 @@ function RegisterPage() {
 			if (result.status === "needs-confirmation") {
 				await navigate({
 					to: "/login",
-					search: { notice: "confirm-email", redirect: "/app/home" },
+					search: { notice: "confirm-email", redirect },
 				});
 			} else {
-				await navigate({ href: "/app/home" });
+				await navigate({ href: redirect });
 			}
 		} catch (error) {
 			setSubmitError(getRegisterErrorMessage(error));
@@ -211,7 +218,7 @@ function RegisterPage() {
 				{m.register_have_account_prompt()}{" "}
 				<Link
 					to="/login"
-					search={{ redirect: "/app/home" }}
+					search={{ redirect }}
 					className="font-medium text-primary underline-offset-4 hover:underline"
 				>
 					{m.register_login_cta()}

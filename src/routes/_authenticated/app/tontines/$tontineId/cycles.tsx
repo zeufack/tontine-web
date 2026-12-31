@@ -7,6 +7,10 @@ import { toast } from "sonner";
 import { PageHeader } from "#/components/layout/page-header.tsx";
 import { Section } from "#/components/layout/section.tsx";
 import {
+	NextStepButton,
+	OutstandingMoney,
+} from "#/components/tontine/cycle-actions.tsx";
+import {
 	BeneficiaryStatusBadge,
 	CycleStatusBadge,
 	TurnStatusBadge,
@@ -119,8 +123,11 @@ function CyclesPage() {
 				<StrategyExplainer strategy={tontine.payoutStrategy} />
 			</div>
 
+			<OutstandingMoney tontineId={tontineId} currency={tontine.currency} />
+
 			{currentCycle?.cycle ? (
 				<CurrentCycleSection
+					tontineId={tontineId}
 					cycle={currentCycle.cycle}
 					turns={currentCycle.turns}
 					currency={tontine.currency}
@@ -254,14 +261,22 @@ function CreateCycleDialog({
 }
 
 function CurrentCycleSection({
+	tontineId,
 	cycle,
 	turns,
 	currency,
 }: {
+	tontineId: string;
 	cycle: Cycle;
 	turns: Turn[];
 	currency: string;
 }) {
+	const finished = turns.filter(
+		({ status }) => status === "completed" || status === "skipped",
+	).length;
+	const completion = turns.length
+		? Math.round((finished / turns.length) * 100)
+		: 0;
 	return (
 		<div className="flex flex-col gap-6">
 			<StatGrid className="sm:grid-cols-2 lg:grid-cols-2">
@@ -271,12 +286,22 @@ function CurrentCycleSection({
 				/>
 				<StatCard
 					label={m.cycles_stats_completion_label()}
-					value={`${Math.round(cycle.completionPercentage)}%`}
-					hint={<Progress value={Math.round(cycle.completionPercentage)} />}
+					value={`${completion}%`}
+					hint={<Progress value={completion} />}
 				/>
 			</StatGrid>
 
-			<Section title={m.cycles_schedule_title()}>
+			<Section
+				title={m.cycles_schedule_title()}
+				actions={
+					<NextStepButton
+						tontineId={tontineId}
+						currency={currency}
+						cycle={cycle}
+						turns={turns}
+					/>
+				}
+			>
 				<Table>
 					<TableHeader>
 						<TableRow>

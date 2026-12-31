@@ -39,7 +39,8 @@ export async function fetchCurrentCycle(
 		`/cycles/tontine/${tontineId}/current`,
 		accessToken,
 	);
-	return raw === null ? null : backendCycleSchema.parse(raw);
+	// The backend sends an empty body, which apiFetch returns as undefined.
+	return raw == null ? null : backendCycleSchema.parse(raw);
 }
 
 export async function fetchCyclesForTontine(
@@ -88,4 +89,14 @@ export async function startCycle(
 		method: "POST",
 	});
 	return backendCycleSchema.parse(raw);
+}
+
+/** active -> completed; refused while a turn is unfinished. */
+export async function completeCycle(
+	accessToken: string,
+	cycleId: string,
+): Promise<void> {
+	await apiFetch(`/cycles/${cycleId}/complete`, accessToken, {
+		method: "POST",
+	});
 }

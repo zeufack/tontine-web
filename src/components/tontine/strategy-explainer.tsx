@@ -20,10 +20,9 @@ const STRATEGY_COPY: Record<
 	},
 };
 
-// Only "rotating" is actually wired to live cycle logic on the backend today
-// (see DESIGN.md §11) — lottery/bidding are shown so the flow can be
-// previewed, but need a visible caveat so it isn't misleading.
-const LIVE_STRATEGIES: PayoutStrategy[] = ["rotating"];
+// Bidding has no auction screens yet. New tontines can't choose it, but one
+// created another way needs a visible caveat.
+const LIVE_STRATEGIES: PayoutStrategy[] = ["rotating", "lottery"];
 
 export function StrategyExplainer({ strategy }: { strategy: PayoutStrategy }) {
 	const copy = STRATEGY_COPY[strategy];

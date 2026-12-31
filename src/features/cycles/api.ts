@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import {
 	type BackendCycle,
 	type CycleStatus,
+	completeCycle as completeCycleOnBackend,
 	createCycle as createCycleOnBackend,
 	fetchCurrentCycle,
 	fetchCyclesForTontine,
@@ -11,12 +12,17 @@ import {
 import {
 	type BackendTurn,
 	type BeneficiaryStatus,
+	completeTurn as completeTurnOnBackend,
+	fetchOutstanding,
 	fetchTurnsForCycle,
+	type Outstanding,
+	recordPayout as recordPayoutOnBackend,
+	startTurn as startTurnOnBackend,
 	type TurnStatus,
 } from "#/lib/backend-client/turns";
 import { readSessionCookie } from "#/lib/session-cookie";
 
-export type { CycleStatus, TurnStatus, BeneficiaryStatus };
+export type { BeneficiaryStatus, CycleStatus, Outstanding, TurnStatus };
 
 export interface Cycle {
 	id: string;
@@ -163,7 +169,74 @@ export async function startCycle(cycleId: string): Promise<Cycle> {
 	return startCycleOnServer({ data: cycleId });
 }
 
+const completeCycleOnServer = createServerFn({ method: "POST" })
+	.validator((cycleId: string) => cycleId)
+	.handler(async ({ data: cycleId }): Promise<void> => {
+		const session = readSessionCookie();
+		if (!session) throw new Error("Not authenticated");
+		await completeCycleOnBackend(session.accessToken, cycleId);
+	});
+
+export async function completeCycle(cycleId: string): Promise<void> {
+	return completeCycleOnServer({ data: cycleId });
+}
+
+const startTurnOnServer = createServerFn({ method: "POST" })
+	.validator((turnId: string) => turnId)
+	.handler(async ({ data: turnId }): Promise<void> => {
+		const session = readSessionCookie();
+		if (!session) throw new Error("Not authenticated");
+		await startTurnOnBackend(session.accessToken, turnId);
+	});
+
+export async function startTurn(turnId: string): Promise<void> {
+	return startTurnOnServer({ data: turnId });
+}
+
+const completeTurnOnServer = createServerFn({ method: "POST" })
+	.validator((turnId: string) => turnId)
+	.handler(async ({ data: turnId }): Promise<void> => {
+		const session = readSessionCookie();
+		if (!session) throw new Error("Not authenticated");
+		await completeTurnOnBackend(session.accessToken, turnId);
+	});
+
+/** Payments still missing are recorded as owed. */
+export async function completeTurn(turnId: string): Promise<void> {
+	return completeTurnOnServer({ data: turnId });
+}
+
+const recordPayoutOnServer = createServerFn({ method: "POST" })
+	.validator((input: { turnId: string; amount: number }) => input)
+	.handler(async ({ data: { turnId, amount } }): Promise<void> => {
+		const session = readSessionCookie();
+		if (!session) throw new Error("Not authenticated");
+		await recordPayoutOnBackend(session.accessToken, turnId, amount);
+	});
+
+export async function recordPayout(input: {
+	turnId: string;
+	amount: number;
+}): Promise<void> {
+	return recordPayoutOnServer({ data: input });
+}
+
+const fetchOutstandingFromBackend = createServerFn({ method: "GET" })
+	.validator((tontineId: string) => tontineId)
+	.handler(async ({ data: tontineId }): Promise<Outstanding> => {
+		const session = readSessionCookie();
+		if (!session) throw new Error("Not authenticated");
+		return fetchOutstanding(session.accessToken, tontineId);
+	});
+
 export const cycleQueries = {
+	/** Payments and payouts still to be made, in every cycle. */
+	outstanding: (tontineId: string) =>
+		queryOptions({
+			queryKey: ["tontine", tontineId, "outstanding"] as const,
+			queryFn: () => fetchOutstandingFromBackend({ data: tontineId }),
+		}),
+
 	current: (tontineId: string) =>
 		queryOptions({
 			queryKey: ["tontine", tontineId, "cycle"] as const,

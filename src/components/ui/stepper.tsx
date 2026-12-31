@@ -41,9 +41,9 @@ function Stepper({
 						<li
 							key={step}
 							className={cn(
-								"flex flex-1 flex-col items-center",
+								"relative flex flex-1 flex-col items-center",
 								index !== 0 &&
-									"before:-ml-[calc(50%-1rem)] before:mr-[calc(50%-1rem)] before:mt-4 before:h-0.5 before:flex-1 before:self-start before:bg-border",
+									"before:absolute before:top-4 before:right-[calc(50%+1rem)] before:h-0.5 before:w-[calc(100%-2rem)] before:-translate-y-1/2 before:bg-border",
 								index !== 0 && (isCompleted || isActive) && "before:bg-primary",
 							)}
 						>

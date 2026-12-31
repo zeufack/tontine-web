@@ -65,3 +65,67 @@ export async function fetchTurnsForCycle(
 	const raw = await apiFetch(`/turns/cycle/${cycleId}`, accessToken);
 	return z.array(backendTurnSchema).parse(raw);
 }
+
+const outstandingItemSchema = z.object({
+	turnId: z.string(),
+	turnNumber: z.number(),
+	cycleNumber: z.number(),
+	participantId: z.string(),
+	userId: z.string(),
+	name: z.string(),
+	amount: z.number(),
+});
+
+const outstandingSchema = z.object({
+	payments: z.array(
+		outstandingItemSchema.extend({
+			/** The turn ended without this payment, so it is a debt. */
+			overdue: z.boolean(),
+			/** Sent by the member, waiting for approval. */
+			submitted: z.boolean(),
+		}),
+	),
+	payouts: z.array(outstandingItemSchema),
+});
+export type Outstanding = z.infer<typeof outstandingSchema>;
+
+/**
+ * Payments to receive and payouts to hand over, across every cycle. Callers
+ * without `funds:distribute` only get their own.
+ */
+export async function fetchOutstanding(
+	accessToken: string,
+	tontineId: string,
+): Promise<Outstanding> {
+	return outstandingSchema.parse(
+		await apiFetch(`/turns/tontine/${tontineId}/outstanding`, accessToken),
+	);
+}
+
+/** scheduled -> in_progress; refused while an earlier turn is unfinished. */
+export async function startTurn(
+	accessToken: string,
+	turnId: string,
+): Promise<void> {
+	await apiFetch(`/turns/${turnId}/start`, accessToken, { method: "POST" });
+}
+
+/** in_progress -> completed; missing payments are recorded as owed. */
+export async function completeTurn(
+	accessToken: string,
+	turnId: string,
+): Promise<void> {
+	await apiFetch(`/turns/${turnId}/complete`, accessToken, { method: "POST" });
+}
+
+/** `amount` must be what is still to be paid out (409 otherwise). */
+export async function recordPayout(
+	accessToken: string,
+	turnId: string,
+	amount: number,
+): Promise<void> {
+	await apiFetch(`/turns/${turnId}/payout`, accessToken, {
+		method: "POST",
+		body: JSON.stringify({ amount }),
+	});
+}

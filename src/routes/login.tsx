@@ -17,19 +17,9 @@ import {
 } from "#/components/ui/form.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { getLoginErrorMessage } from "#/lib/auth-error-message";
+import { sanitizeRedirect } from "#/lib/sanitize-redirect";
 import { loginAction } from "#/lib/session-actions";
 import { m } from "#/paraglide/messages";
-
-function sanitizeRedirect(value: unknown): string {
-	if (
-		typeof value !== "string" ||
-		!value.startsWith("/") ||
-		value.startsWith("//")
-	) {
-		return "/app/home";
-	}
-	return value;
-}
 
 type LoginNotice = "confirm-email" | "password-changed";
 
@@ -161,6 +151,7 @@ function LoginPage() {
 				{m.login_no_account_prompt()}{" "}
 				<Link
 					to="/register"
+					search={{ redirect }}
 					className="font-medium text-primary underline-offset-4 hover:underline"
 				>
 					{m.login_register_cta()}
