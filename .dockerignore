@@ -1,0 +1,16 @@
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!tsr.config.json
+!vite.config.ts
+!vite.node.config.ts
+!server.node.ts
+!project.inlang
+!messages
+!public
+!src
+src/paraglide
+**/*.test.ts
+**/*.test.tsx

@@ -1,6 +1,6 @@
 import { createSerializationAdapter } from "@tanstack/react-router";
 import { createCsrfMiddleware, createStart } from "@tanstack/react-start";
-import { ApiError } from "#/lib/backend-client/api-fetch";
+import { ApiError } from "#/lib/backend-client/api-error";
 
 /**
  * By default only an error's `message` reaches the browser from a server

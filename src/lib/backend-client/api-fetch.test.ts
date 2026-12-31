@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiFetch } from "./api-fetch";
+import { ApiError } from "./api-error";
+import { apiFetch } from "./api-fetch";
+
+vi.mock("@tanstack/react-start/server", () => ({
+	getRequestIP: () => "203.0.113.7",
+}));
 
 function jsonResponse(status: number, body: unknown): Response {
 	return new Response(JSON.stringify(body), {
@@ -31,6 +36,7 @@ describe("apiFetch", () => {
 		const [, init] = vi.mocked(fetch).mock.calls[0];
 		const headers = init?.headers as Headers;
 		expect(headers.get("Authorization")).toBe("Bearer token-abc");
+		expect(headers.get("X-Forwarded-For")).toBe("203.0.113.7");
 	});
 
 	it("throws a single string message from a non-OK JSON body", async () => {

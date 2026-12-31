@@ -1,3 +1,6 @@
+import { getRequestIP } from "@tanstack/react-start/server";
+import { ApiError } from "./api-error";
+
 export function getBackendUrl(): string {
 	const url = process.env.BACKEND_URL;
 	if (!url) {
@@ -6,24 +9,6 @@ export function getBackendUrl(): string {
 		);
 	}
 	return url;
-}
-
-/**
- * Thrown by `apiFetch` on any non-OK response. Carries the response's HTTP
- * status so callers can branch on it (e.g. 401 vs 409) instead of parsing
- * the message string.
- *
- * `src/start.ts` registers this class so `status` survives the trip from a
- * server function to the browser.
- */
-export class ApiError extends Error {
-	status: number;
-
-	constructor(message: string, status: number) {
-		super(message);
-		this.name = "ApiError";
-		this.status = status;
-	}
 }
 
 async function parseErrorMessage(response: Response): Promise<string> {
@@ -50,6 +35,9 @@ export async function apiFetch<T>(
 ): Promise<T> {
 	const headers = new Headers(init?.headers);
 	if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+	// The backend limits requests per visitor, and only sees this server.
+	const visitor = getRequestIP({ xForwardedFor: true });
+	if (visitor) headers.set("X-Forwarded-For", visitor);
 	if (init?.body && !headers.has("Content-Type")) {
 		headers.set("Content-Type", "application/json");
 	}

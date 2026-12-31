@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "#/lib/backend-client/api-fetch";
+import { ApiError } from "#/lib/backend-client/api-error";
 import { apiErrorAdapter, startInstance } from "./start";
 
 describe("start", () => {
